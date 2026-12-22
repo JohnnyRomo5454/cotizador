@@ -64,6 +64,7 @@ export function codeOf(error: unknown): string {
 interface ListQuery {
   readonly search?: string;
   readonly limit?: number;
+  readonly offset?: number;
   readonly archived?: boolean;
   readonly status?: QuoteStatus | null;
 }

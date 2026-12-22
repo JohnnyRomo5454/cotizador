@@ -110,3 +110,28 @@ export function useBlobUrl(key: string | null, load: () => Promise<Blob>): strin
   }, [key]);
   return url;
 }
+
+export interface Paged<T> extends Resource<{ readonly items: T[]; readonly total: number }> {
+  readonly more: () => void;
+}
+
+/** A list that grows one page at a time, however long it is. `key` is what is being listed. */
+export function usePages<T>(
+  key: string,
+  size: number,
+  load: (page: { limit: number; offset: number }) => Promise<{ items: T[]; total: number }>,
+): Paged<T> {
+  const [shown, setShown] = useState({ key, pages: 1 });
+  // Another search starts from its first page.
+  const pages = shown.key === key ? shown.pages : 1;
+  const resource = useResource(`${key}|${String(pages)}`, async () => {
+    const loaded = await Promise.all(
+      Array.from({ length: pages }, (_, page) => load({ limit: size, offset: page * size })),
+    );
+    return { items: loaded.flatMap((page) => page.items), total: loaded[0]?.total ?? 0 };
+  });
+  const more = useCallback(() => {
+    setShown({ key, pages: pages + 1 });
+  }, [key, pages]);
+  return { ...resource, more };
+}

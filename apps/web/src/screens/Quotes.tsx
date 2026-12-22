@@ -4,7 +4,7 @@ import type { QuoteListItem } from "../api.ts";
 import { useApp } from "../context.ts";
 import { formatDate } from "../i18n/index.ts";
 import { Empty, Loaded, PageHeader, SelectField, TextField } from "../ui/components.tsx";
-import { useDebounced, useResource } from "../ui/hooks.ts";
+import { useDebounced, usePages, useResource } from "../ui/hooks.ts";
 import { NewQuote } from "./NewQuote.tsx";
 
 const PAGE = 20;
@@ -14,7 +14,6 @@ export function Quotes() {
   const { api, t, locale } = useApp();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<QuoteStatus | "">("");
-  const [limit, setLimit] = useState(PAGE);
   const [creating, setCreating] = useState(false);
   const words = useDebounced(search, 250);
 
@@ -22,8 +21,8 @@ export function Quotes() {
     const [byStatus, company] = await Promise.all([api.quoteSummary(), api.company()]);
     return { byStatus, today: calendarDateIn(company.timeZone, new Date()) };
   });
-  const list = useResource(`${words}|${status}|${String(limit)}`, () =>
-    api.quotes({ search: words, status: status === "" ? null : status, limit }),
+  const list = usePages(`${words}|${status}`, PAGE, (page) =>
+    api.quotes({ search: words, status: status === "" ? null : status, ...page }),
   );
   const filtered = words.trim() !== "" || status !== "";
 
@@ -88,13 +87,8 @@ export function Quotes() {
                   <QuoteRow key={quote.id} quote={quote} today={summary.data?.today} />
                 ))}
               </ul>
-              {items.length < total && limit < 100 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLimit(Math.min(limit + PAGE, 100));
-                  }}
-                >
+              {items.length < total && (
+                <button type="button" disabled={list.loading} onClick={list.more}>
                   {t.common.loadMore}
                 </button>
               )}

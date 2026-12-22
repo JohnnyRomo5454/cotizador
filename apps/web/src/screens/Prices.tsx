@@ -3,7 +3,7 @@ import { useState, type SyntheticEvent } from "react";
 import type { PriceItemView } from "../api.ts";
 import { useApp } from "../context.ts";
 import { Dialog, Empty, ErrorNote, Loaded, PageHeader, SelectField, TextField } from "../ui/components.tsx";
-import { useAction, useDebounced, useResource } from "../ui/hooks.ts";
+import { useAction, useDebounced, usePages } from "../ui/hooks.ts";
 
 const PAGE = 50;
 
@@ -12,11 +12,10 @@ export function Prices() {
   const owner = user.role === "owner";
   const [search, setSearch] = useState("");
   const [archived, setArchived] = useState(false);
-  const [limit, setLimit] = useState(PAGE);
   const [editing, setEditing] = useState<PriceItemView | "new" | null>(null);
   const words = useDebounced(search, 250);
-  const list = useResource(`${words}|${String(archived)}|${String(limit)}`, () =>
-    api.priceItems({ search: words, archived, limit }),
+  const list = usePages(`${words}|${String(archived)}`, PAGE, (page) =>
+    api.priceItems({ search: words, archived, ...page }),
   );
   const action = useAction();
 
@@ -123,14 +122,7 @@ export function Prices() {
                 </section>
               ))}
               {items.length < total && (
-                <button
-                  type="button"
-                  disabled={limit >= 100}
-                  hidden={limit >= 100}
-                  onClick={() => {
-                    setLimit(100);
-                  }}
-                >
+                <button type="button" disabled={list.loading} onClick={list.more}>
                   {t.common.loadMore}
                 </button>
               )}

@@ -169,7 +169,8 @@ function CompanyForm({ company, onSaved }: { company: Company; onSaved: () => vo
 
 function Logo({ company, onChanged }: { company: Company; onChanged: () => void }) {
   const { api, t } = useApp();
-  const url = useLogo(company);
+  const [version, setVersion] = useState(0);
+  const url = useLogo(company, version);
   const { busy, error, run } = useAction();
   return (
     <section className="card">
@@ -188,6 +189,7 @@ function Logo({ company, onChanged }: { company: Company; onChanged: () => void 
               if (file === undefined) return;
               run(async () => {
                 await api.saveLogo(await shrinkPicture(file, LOGO_SIDE, "image/png"));
+                setVersion((value) => value + 1);
                 onChanged();
               });
             }}

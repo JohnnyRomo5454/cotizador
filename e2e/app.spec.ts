@@ -270,6 +270,55 @@ test("stays usable with very long names, 200 lines and seven-figure amounts", as
   await expectNoOverflow(page, "a list with long names");
 });
 
+test("lists a long price list to its end", async ({ page }) => {
+  await enter(page);
+  await goTo(page, "Price list");
+  await page.getByRole("link", { name: "Import CSV" }).click();
+  const rows = Array.from({ length: 140 }, (_, index) => `Zz item ${String(index).padStart(3, "0")},each,1`);
+  await page.getByLabel("Or paste it here").fill(["name,unit,price", ...rows].join("\n"));
+  await page.getByRole("button", { name: "Preview" }).click();
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(page.getByText("Your price list was updated.")).toBeVisible();
+  await page.getByRole("link", { name: "← Price list" }).click();
+  const more = page.getByRole("button", { name: "Show more" });
+  const last = page.getByText("Zz item 139");
+  await expect(more).toBeVisible();
+  // 60 sample items and 140 imported ones, 50 at a time.
+  for (let shown = 50; shown < 200; shown += 50) {
+    await expect(page.getByRole("button", { name: /^Edit / })).toHaveCount(shown);
+    await more.click();
+  }
+  await expect(page.getByRole("button", { name: /^Edit / })).toHaveCount(200);
+  await expect(last).toBeAttached();
+  await expect(more).toHaveCount(0);
+});
+
+test("shows the new logo as soon as it replaces the old one", async ({ page }) => {
+  await enter(page);
+  await goTo(page, "Settings");
+  const logo = page.getByRole("img", { name: "Maple Harbor Renovations logo" });
+  const choose = page.getByLabel("Choose a logo");
+  await choose.setInputFiles({ name: "a.png", mimeType: "image/png", buffer: PNG });
+  await expect(logo).toBeVisible();
+  const before = await logo.getAttribute("src");
+  await choose.setInputFiles({ name: "b.png", mimeType: "image/png", buffer: PNG });
+  await expect(logo).not.toHaveAttribute("src", before ?? "");
+  await page.getByRole("button", { name: "Remove logo" }).click();
+  await expect(logo).toHaveCount(0);
+});
+
+test("drops the price of a line when its unit changes", async ({ page }) => {
+  await enter(page);
+  await openQuote(page, "Basement finishing");
+  const line = page.getByRole("group", { name: "Line 1" });
+  await line.getByLabel("Unit", { exact: true }).selectOption("hour");
+  await expect(line.getByLabel("Unit price")).toHaveValue("");
+  await expect(page.getByText("Frame interior wall has no price.")).toBeVisible();
+  await expectSaved(page);
+  await page.reload();
+  await expect(line.getByLabel("Unit price")).toHaveValue("");
+});
+
 test("shows an employee no costs and no settings to change", async ({ page }) => {
   await enter(page, "employee");
   await openQuote(page, "Basement finishing");

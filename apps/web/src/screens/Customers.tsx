@@ -3,7 +3,7 @@ import { customerInputSchema } from "@ai-quotes/domain";
 import { useState, type SyntheticEvent } from "react";
 import { useApp } from "../context.ts";
 import { Dialog, Empty, ErrorNote, Field, Loaded, PageHeader, TextField } from "../ui/components.tsx";
-import { useAction, useDebounced, useResource } from "../ui/hooks.ts";
+import { useAction, useDebounced, usePages } from "../ui/hooks.ts";
 
 const PAGE = 30;
 
@@ -11,11 +11,10 @@ export function Customers() {
   const { api, t } = useApp();
   const [search, setSearch] = useState("");
   const [archived, setArchived] = useState(false);
-  const [limit, setLimit] = useState(PAGE);
   const [editing, setEditing] = useState<Customer | "new" | null>(null);
   const words = useDebounced(search, 250);
-  const list = useResource(`${words}|${String(archived)}|${String(limit)}`, () =>
-    api.customers({ search: words, archived, limit }),
+  const list = usePages(`${words}|${String(archived)}`, PAGE, (page) =>
+    api.customers({ search: words, archived, ...page }),
   );
   const action = useAction();
 
@@ -96,13 +95,8 @@ export function Customers() {
                   </li>
                 ))}
               </ul>
-              {items.length < total && limit < 100 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLimit(Math.min(limit + PAGE, 100));
-                  }}
-                >
+              {items.length < total && (
+                <button type="button" disabled={list.loading} onClick={list.more}>
                   {t.common.loadMore}
                 </button>
               )}

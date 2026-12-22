@@ -5,7 +5,8 @@ import { useApp } from "../context.ts";
 import { readStored, writeStored } from "../preferences.ts";
 import { CustomerPicker } from "../screens/CustomerPicker.tsx";
 import { DuplicateButton, QuoteHeading, useLogo, type QuoteData } from "../screens/Quote.tsx";
-import { Dialog, Field, PageHeader, TextField } from "../ui/components.tsx";
+import { Dialog, ErrorNote, Field, PageHeader, TextField } from "../ui/components.tsx";
+import { useAction } from "../ui/hooks.ts";
 import { QuoteDocument } from "../ui/QuoteDocument.tsx";
 import { AddItem } from "./AddItem.tsx";
 import { AdjustmentFields, TaxFields } from "./Adjustments.tsx";
@@ -18,7 +19,8 @@ import { Totals } from "./Totals.tsx";
 const SAVE_DELAY_MS = 600;
 const MAX_LINES = 500;
 
-const backupKey = (quoteId: string) => `ai-quotes.draft.${quoteId}`;
+/** Per person: what the owner left unsaved, costs included, is not opened by an employee. */
+const backupKey = (userId: string, quoteId: string) => `ai-quotes.draft.${userId}.${quoteId}`;
 
 const draftText = (form: QuoteForm): string | null => {
   const { draft } = readForm(form);
@@ -27,10 +29,11 @@ const draftText = (form: QuoteForm): string | null => {
 
 /** Opens a draft, first settling what to do with changes this device still holds. */
 export function Editor({ data, onReload }: { data: QuoteData; onReload: () => void }) {
+  const { user } = useApp();
   const [opening] = useState(() => {
     const serverForm = formFromQuote(data.quote);
     const saved = draftText(serverForm) ?? "";
-    const backup = readStored(backupKey(data.quote.id), backupSchema);
+    const backup = readStored(backupKey(user.id, data.quote.id), backupSchema);
     const start = decideStart(backup, { revision: data.quote.revision, draft: saved }, draftText);
     return { serverForm, saved, start };
   });
@@ -43,31 +46,36 @@ export function Editor({ data, onReload }: { data: QuoteData; onReload: () => vo
 
 /** The quote changed elsewhere while this device held changes: the person decides. */
 function Conflict({ quoteId, onReload }: { quoteId: string; onReload: () => void }) {
-  const { api, t } = useApp();
-  const keepMine = async () => {
-    const backup = readStored(backupKey(quoteId), backupSchema);
-    const latest = await api.quote(quoteId);
-    if (backup !== null) writeStored(backupKey(quoteId), { ...backup, revision: latest.revision });
-    onReload();
+  const { api, t, user } = useApp();
+  const key = backupKey(user.id, quoteId);
+  const { busy, error, run } = useAction();
+  const keepMine = () => {
+    run(async () => {
+      const backup = readStored(key, backupSchema);
+      const latest = await api.quote(quoteId);
+      if (backup !== null) writeStored(key, { ...backup, revision: latest.revision });
+      onReload();
+    });
   };
   return (
     <div className="notice warn" role="alert">
       <h2>{t.editor.conflictTitle}</h2>
       <p>{t.editor.conflict}</p>
       <div className="actions">
-        <button type="button" onClick={() => void keepMine()}>
+        <button type="button" disabled={busy} onClick={keepMine}>
           {t.editor.keepMine}
         </button>
         <button
           type="button"
           onClick={() => {
-            writeStored(backupKey(quoteId), null);
+            writeStored(key, null);
             onReload();
           }}
         >
           {t.editor.useTheirs}
         </button>
       </div>
+      <ErrorNote code={error} />
     </div>
   );
 }
@@ -81,7 +89,7 @@ interface DraftProps {
 }
 
 function Draft({ data, initial, saved, onReload }: DraftProps) {
-  const { api, t, locale } = useApp();
+  const { api, t, locale, user } = useApp();
   const { quote, company } = data;
   const [form, setForm] = useState(initial);
   const [status, setStatus] = useState<SaveStatus>("saved");
@@ -98,7 +106,7 @@ function Draft({ data, initial, saved, onReload }: DraftProps) {
         delayMs: SAVE_DELAY_MS,
         send: (revision, draft) => api.saveDraft(quote.id, revision, draft),
         store: (backup) => {
-          writeStored(backupKey(quote.id), backup);
+          writeStored(backupKey(user.id, quote.id), backup);
         },
         onStatus: setStatus,
         codeOf,

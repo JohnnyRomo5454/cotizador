@@ -46,9 +46,10 @@ export function Quote({ id }: { id: string }) {
   );
 }
 
-export function useLogo(company: Company): string | null {
+/** `version` changes when another picture was just uploaded. */
+export function useLogo(company: Company, version = 0): string | null {
   const { api } = useApp();
-  return useBlobUrl(company.logoType === null ? null : "logo", () => api.logo());
+  return useBlobUrl(company.logoType === null ? null : `logo-${String(version)}`, () => api.logo());
 }
 
 export function QuoteHeading({ quote }: { quote: QuoteView }) {
