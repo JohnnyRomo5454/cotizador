@@ -165,6 +165,8 @@ button,
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
+  /* A short label such as "Close" is never split in the middle of the word. */
+  overflow-wrap: break-word;
 }
 
 button:hover,
@@ -601,6 +603,11 @@ a.row:hover {
   min-width: 0;
 }
 
+/* Rows that are links end in one amount, which fits beside the name on a phone. */
+a.row .row-main {
+  flex-basis: 10rem;
+}
+
 .row-end {
   display: flex;
   flex-direction: column;
@@ -625,6 +632,8 @@ a.row:hover {
 }
 
 button.choice {
+  /* A choice can be a long customer or item name, which has to wrap. */
+  overflow-wrap: anywhere;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.25rem 0.75rem;
