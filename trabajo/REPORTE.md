@@ -15,7 +15,7 @@
 |---|---|
 | Toda ruta valida con Zod y tiene test de permiso | `packages/api/test/app.test.ts` recorre todas las rutas con dueño, empleado, otra empresa y sin sesión. Si se añade una ruta sin caso, falla |
 | La misma batería de repositorios pasa en PGlite | `packages/db/test/repository-suite.ts` y `isolation-suite.ts`, 100 casos |
-| `npm run check` en verde | Clon limpio y sin `.env`: 408 tests de Vitest y 2 de Playwright |
+| `npm run check` en verde | Clon limpio y sin `.env`: 408 tests de Vitest y 2 de Playwright. También en GitHub Actions con Node 22 y 24 |
 
 Los casos pedidos tienen test: otra empresa en cada tabla y cada ruta, ediciones simultáneas, números sin repetir, precios que cambian después y los CSV problemáticos.
 
