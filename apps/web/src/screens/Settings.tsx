@@ -18,7 +18,7 @@ const LANGUAGES = [
 
 export function Settings() {
   const { api, t, user, locale, theme, setLocale, setTheme, signOut } = useApp();
-  // Saving or changing the logo loads the settings again, with their new revision.
+  // Saving or changing the logo loads the company again, so the logo section is current.
   const company = useResource("company", () => api.company());
   return (
     <>
@@ -27,7 +27,7 @@ export function Settings() {
         <Loaded resource={company}>
           {(data) => (
             <>
-              <CompanyForm key={data.revision} company={data} onSaved={company.reload} />
+              <CompanyForm company={data} onSaved={company.reload} />
               <Logo company={data} onChanged={company.reload} />
             </>
           )}
@@ -77,6 +77,9 @@ function CompanyForm({ company, onSaved }: { company: Company; onSaved: () => vo
   }));
   const [tried, setTried] = useState(false);
   const [done, setDone] = useState(false);
+  // The revision this form was filled from or last saved. A later load does not move
+  // it, so a change made elsewhere is refused instead of being overwritten.
+  const [revision, setRevision] = useState(company.revision);
   const { busy, error, run } = useAction();
   const change = (changes: Partial<typeof form>) => {
     setDone(false);
@@ -91,7 +94,8 @@ function CompanyForm({ company, onSaved }: { company: Company; onSaved: () => vo
     setTried(true);
     if (!parsed.success || Object.keys(errors).length > 0) return;
     run(async () => {
-      await api.saveCompany(company.revision, parsed.data);
+      const saved = await api.saveCompany(revision, parsed.data);
+      setRevision(saved.revision);
       setDone(true);
       onSaved();
     });

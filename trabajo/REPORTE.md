@@ -32,6 +32,10 @@ Lo encontró mi propia revisión o las capturas:
 - Al cerrar una ventana se perdía el foco del teclado.
 - En el celular, el botón «Close» se partía en dos y un monto bajaba de línea.
 
+Lo encontró GitHub Actions (Node 24), con `npm run check` en verde aquí:
+- En ajustes, «Saved» desaparecía casi al instante, porque el formulario se rehacía al recargar. El test pasaba solo si alcanzaba a verlo. Ahora el formulario se queda, y el test espera y guarda dos veces.
+- El test de nombres largos leía el total antes de que la lista reemplazara al editor. Fallo del test, no de la app.
+
 Dos tests que ya existían cambiaron de ruta porque la página anterior se movió (`lint-boundaries`, `browser-backend`). La regla que comprueban es la misma.
 
 ## Qué queda y avisos

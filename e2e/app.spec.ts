@@ -268,6 +268,8 @@ test("stays usable with very long names, 200 lines and seven-figure amounts", as
   await page.reload();
   await expect(page.getByTestId("total")).toHaveText("$1,631,868.75");
   await page.getByRole("link", { name: "All quotes" }).click();
+  // The editor shows the same amount until the list has replaced it.
+  await expect(page.getByRole("heading", { level: 1, name: "Quotes" })).toBeVisible();
   await expect(page.getByText("$1,631,868.75")).toBeVisible();
   await expectNoOverflow(page, "a list with long names");
 });
@@ -377,6 +379,13 @@ test("applies company settings to new quotes and speaks Spanish", async ({ page,
   await goTo(page, "Settings");
   await page.getByLabel("Rate (%)").fill("10");
   await page.getByLabel("Language of your quotes").selectOption("es");
+  await page.getByRole("button", { name: "Save company settings" }).click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  // The settings load again after a save. That used to take the message away.
+  await page.waitForTimeout(1_000);
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  // A second save in the same visit is not mistaken for someone else's change.
+  await page.getByLabel("Quotes are valid for (days)").fill("45");
   await page.getByRole("button", { name: "Save company settings" }).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await page.getByLabel("Choose a logo").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: PNG });
