@@ -1,0 +1,35 @@
+import { z } from "zod";
+
+const MS_PER_DAY = 86_400_000;
+
+/** A calendar date with no time, such as `2026-03-31`. */
+export const calendarDateSchema = z.iso.date();
+export const validityDaysSchema = z.int().min(1).max(365);
+
+/** The date on the wall calendar of a time zone (IANA name) at a given instant. */
+export function calendarDateIn(timeZone: string, instant: Date): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    calendar: "gregory",
+    numberingSystem: "latn",
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(instant);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((candidate) => candidate.type === type)?.value ?? "";
+  return calendarDateSchema.parse(`${part("year")}-${part("month")}-${part("day")}`);
+}
+
+/** Last day on which a quote sent on `sentOn` can be accepted. */
+export function lastValidDate(sentOn: string, validityDays: number): string {
+  const start = Date.parse(`${calendarDateSchema.parse(sentOn)}T00:00:00Z`);
+  const end = new Date(start + validityDaysSchema.parse(validityDays) * MS_PER_DAY);
+  return calendarDateSchema.parse(end.toISOString().slice(0, 10));
+}
+
+/** A quote is valid through the whole of its last day. */
+export function isPastValidity(validUntil: string, today: string): boolean {
+  // ISO dates sort in calendar order.
+  return calendarDateSchema.parse(today) > calendarDateSchema.parse(validUntil);
+}

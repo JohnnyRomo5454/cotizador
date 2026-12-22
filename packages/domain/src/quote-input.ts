@@ -1,0 +1,44 @@
+import { z } from "zod";
+import { centsSchema, quantityThousandthsSchema, ratePpmSchema } from "./amounts.ts";
+
+/** Hour, single item, square foot, square meter, linear foot, and a fixed price for the whole job. */
+export const unitSchema = z.enum(["hour", "each", "sq_ft", "sq_m", "linear_ft", "lump_sum"]);
+export type Unit = z.infer<typeof unitSchema>;
+
+export const quoteLineSchema = z.strictObject({
+  id: z.string().min(1),
+  description: z.string().trim().min(1).max(500),
+  unit: unitSchema,
+  quantityThousandths: quantityThousandthsSchema,
+  /** `null` means "no price yet", which blocks sending. Zero is a real price: free. */
+  unitPriceCents: centsSchema.nullable(),
+  /** What the unit costs the contractor. Internal: never shown to the customer. */
+  unitCostCents: centsSchema.nullable(),
+});
+export type QuoteLine = z.infer<typeof quoteLineSchema>;
+
+/** A discount or deposit: a share of the amount, or a fixed sum. */
+export const adjustmentSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("rate"), ratePpm: ratePpmSchema }),
+  z.strictObject({ kind: z.literal("fixed"), amountCents: centsSchema }),
+]);
+export type Adjustment = z.infer<typeof adjustmentSchema>;
+
+export const taxSchema = z.strictObject({
+  id: z.string().min(1),
+  name: z.string().trim().min(1).max(100),
+  ratePpm: ratePpmSchema,
+});
+export type Tax = z.infer<typeof taxSchema>;
+
+function hasUniqueIds(items: readonly { readonly id: string }[]): boolean {
+  return new Set(items.map((item) => item.id)).size === items.length;
+}
+
+export const quoteInputSchema = z.strictObject({
+  lines: z.array(quoteLineSchema).refine(hasUniqueIds, "Line ids must be unique."),
+  discount: adjustmentSchema.nullable(),
+  taxes: z.array(taxSchema).refine(hasUniqueIds, "Tax ids must be unique."),
+  deposit: adjustmentSchema.nullable(),
+});
+export type QuoteInput = z.infer<typeof quoteInputSchema>;

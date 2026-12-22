@@ -1,0 +1,19 @@
+{
+  "name": "@ai-quotes/server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Node entry point for a real install.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": "./src/server.ts",
+  "scripts": {
+    "start": "node --env-file-if-exists=../../.env src/main.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ai-quotes/api": "*",
+    "@ai-quotes/db": "*",
+    "@hono/node-server": "^2.1.13",
+    "zod": "^4.6.7"
+  }
+}

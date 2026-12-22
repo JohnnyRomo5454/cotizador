@@ -1,0 +1,22 @@
+{
+  "name": "@ai-quotes/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The app and the public quote page.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --open",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "vite": "^8.4.5"
+  },
+  "dependencies": {
+    "@ai-quotes/api": "*",
+    "@ai-quotes/db": "*",
+    "@ai-quotes/domain": "*"
+  }
+}

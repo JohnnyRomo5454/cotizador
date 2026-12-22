@@ -1,0 +1,18 @@
+{
+  "name": "@ai-quotes/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HTTP handlers built on web standards only.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ai-quotes/domain": "*",
+    "@ai-quotes/db": "*",
+    "hono": "^5.0.5",
+    "zod": "^4.6.7"
+  }
+}

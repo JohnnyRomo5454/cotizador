@@ -1,0 +1,35 @@
+{
+  "name": "ai-quotes",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI-assisted quotes for contractors, built from their own price list.",
+  "author": "Johnny Romo",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "check": "npm run lint && npm run typecheck && npm run test && npm run test:browser",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "npm run typecheck --workspaces && tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:browser": "npm run build && node scripts/ensure-browser.ts && playwright test",
+    "build": "npm run build -w @ai-quotes/web",
+    "dev": "npm run dev -w @ai-quotes/web",
+    "demo": "npm run build && npm run preview -w @ai-quotes/web -- --open",
+    "start": "npm run start -w @ai-quotes/server"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.20.8",
+    "eslint": "^10.17.0",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}

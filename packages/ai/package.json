@@ -1,0 +1,15 @@
+{
+  "name": "@ai-quotes/ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Drafting port, evals and model adapters.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ai-quotes/domain": "*"
+  }
+}
