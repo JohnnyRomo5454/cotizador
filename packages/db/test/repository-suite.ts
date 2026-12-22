@@ -480,6 +480,23 @@ export function repositorySuite(engine: string, openDatabase: () => Promise<Data
         expect(await numbers({ status: "sent" })).toEqual([1]);
         expect(await numbers({ customerId: newId() })).toEqual([]);
         expect(await numbers({ search: "2 job tester" })).toEqual([2]);
+        expect(await numbers({ search: "#2" })).toEqual([2]);
+      });
+
+      it("still finds a sent quote by the name it shows after the customer is renamed", async () => {
+        const company = await setUpCompany(db);
+        const sent = await readyQuote(company);
+        await change(company, sent.id, "send");
+        await company.run(async (tx) => {
+          const { id, revision, email, phone, address, notes } = await getCustomer(tx, company.customerId);
+          await updateCustomer(tx, id, revision, { name: "Zoe Renamed", email, phone, address, notes });
+        });
+        for (const search of ["Ana Tester", "Zoe"]) {
+          const page = await company.run((tx) =>
+            listQuotes(tx, { search, status: null, customerId: null }, PAGE),
+          );
+          expect(page.items.map((quote) => quote.customerName)).toEqual(["Ana Tester"]);
+        }
       });
     });
 

@@ -20,7 +20,7 @@ const REQUIRED_COLUMNS: readonly ImportColumn[] = ["name", "unit", "price"];
 
 const UNIT_NAMES: Readonly<Record<Unit, readonly string[]>> = {
   hour: ["hour", "hours", "hr", "hrs", "h", "hora", "horas"],
-  each: ["each", "ea", "unit", "item", "piece", "pc", "unidad", "pieza", "pza", "u"],
+  each: ["each", "ea", "unit", "item", "piece", "pc", "unidad", "und", "c/u", "pieza", "pza", "pz", "u"],
   sq_ft: ["sq_ft", "sq ft", "sqft", "sf", "ft2", "square foot", "square feet", "pie2", "pies2", "pie cuadrado", "pies cuadrados"],
   sq_m: ["sq_m", "sq m", "sqm", "m2", "square meter", "square meters", "metro cuadrado", "metros cuadrados"],
   linear_ft: ["linear_ft", "linear ft", "lin ft", "lf", "linear foot", "linear feet", "pie lineal", "pies lineales"],

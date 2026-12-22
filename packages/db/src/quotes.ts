@@ -424,8 +424,10 @@ export async function changeQuote(
       customerPhone: customer.phone,
       customerAddress: customer.address,
     };
+    // The list shows the name as it was sent, so the search has to find it too.
     await tx.query(
-      `UPDATE quote_version SET sent_at = $1, valid_until = $2::date, sent_parties = $3::jsonb
+      `UPDATE quote_version SET sent_at = $1, valid_until = $2::date, sent_parties = $3::jsonb,
+         search_text = $6
        WHERE quote_id = $4 AND version = $5`,
       [
         actor.now.toISOString(),
@@ -433,6 +435,7 @@ export async function changeQuote(
         JSON.stringify(parties),
         id,
         quote.version,
+        searchKey(`${quote.title} ${customer.name}`),
       ],
     );
   }
@@ -468,7 +471,7 @@ export interface QuoteFilter {
   readonly customerId: string | null;
 }
 
-/** Newest first. The search looks at the title, the customer and the number. */
+/** Newest first. The search looks at the title, the customer and the number, with or without `#`. */
 export async function listQuotes(
   tx: TenantTransaction,
   filter: QuoteFilter,
@@ -481,7 +484,8 @@ export async function listQuotes(
     WHERE ($1::text IS NULL OR q.status = $1)
       AND ($2::uuid IS NULL OR v.customer_id = $2)
       AND ${matchesAllWords("$3", "(q.number || ' ' || v.search_text || ' ' || c.search_text)")}`;
-  const params = [filter.status, filter.customerId, searchKey(filter.search)];
+  const words = searchKey(filter.search.replace(/#(?=\d)/g, ""));
+  const params = [filter.status, filter.customerId, words];
   const items = await tx.query(
     `SELECT q.id, q.number, q.status, v.version, v.title, v.customer_id AS "customerId",
        coalesce(v.sent_parties->>'customerName', c.name) AS "customerName",

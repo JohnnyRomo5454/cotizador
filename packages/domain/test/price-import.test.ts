@@ -59,6 +59,12 @@ describe("readPriceCsv", () => {
     });
   });
 
+  it("reads the usual Spanish shorthands for a single item", () => {
+    for (const unit of ["c/u", "und.", "PZ"]) {
+      expect(rows(`partida;unidad;precio\nPuerta;${unit};10,00`)[0]?.item?.unit).toBe("each");
+    }
+  });
+
   it("reads quoted cells with commas, quotes and line breaks, and keeps line numbers", () => {
     const csv = 'name,description,unit,price\n"Door, 36"" wide","One\nTwo",each,"$1,200.00"\n\nTrim,,lf,4';
     expect(rows(csv).map((row) => [row.line, row.item?.name, row.item?.unitPriceCents])).toEqual([
