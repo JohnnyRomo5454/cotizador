@@ -12,7 +12,7 @@ import type { TenantId } from "@ai-quotes/domain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readConfig, startServer } from "../apps/server/src/server.ts";
 import { runBackendCheck, type Backend } from "../apps/web/src/backend-check.ts";
-import { SECOND_COMPANY } from "../apps/web/src/companies.ts";
+import { SECOND_COMPANY } from "../apps/web/src/check/companies.ts";
 
 const NOW = new Date("2026-05-10T15:00:00Z");
 

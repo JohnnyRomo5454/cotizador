@@ -73,9 +73,10 @@ export function formatQuantity(thousandths: number, locale: FormatLocale): strin
   );
 }
 
-export function formatPercent(ppm: number, locale: FormatLocale): string {
+/** Rates are shown in full; a figure such as a margin reads better with `digits` of 1. */
+export function formatPercent(ppm: number, locale: FormatLocale, digits = 4): string {
   return new Intl.NumberFormat(INTL_LOCALE[locale], {
     style: "percent",
-    maximumFractionDigits: 4,
+    maximumFractionDigits: digits,
   }).format(decimalText(ppm, 6));
 }

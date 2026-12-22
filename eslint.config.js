@@ -1,3 +1,4 @@
+import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 import { workspaceBoundaries } from "./tools/eslint/workspace-boundaries.js";
 
@@ -43,6 +44,11 @@ export default tseslint.config(
       ],
       "no-restricted-globals": ["error", "process", "Buffer", "__dirname", "__filename"],
     },
+  },
+  {
+    files: ["apps/web/src/**/*.{ts,tsx}"],
+    plugins: { "react-hooks": reactHooks },
+    rules: { "react-hooks/rules-of-hooks": "error", "react-hooks/exhaustive-deps": "error" },
   },
   { files: ["**/*.js"], extends: [tseslint.configs.disableTypeChecked] },
 );

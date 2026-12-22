@@ -35,8 +35,8 @@ describe("dependency rule", { timeout: 60_000 }, () => {
     ["packages/db/src/index.ts", 'import "@ai-quotes/ai";', "workspace"],
     ["packages/ai/src/index.ts", 'import "@ai-quotes/api";', "workspace"],
     ["packages/adapters/src/index.ts", 'import "@ai-quotes/db";', "workspace"],
-    ["apps/web/src/main.ts", 'import "@ai-quotes/server";', "workspace"],
-    ["apps/web/src/main.ts", 'import "node:fs";', "node"],
+    ["apps/web/src/main.tsx", 'import "@ai-quotes/server";', "workspace"],
+    ["apps/web/src/main.tsx", 'import "node:fs";', "node"],
   ])("%s refuses %s", async (file, code, expected) => {
     expect(await boundaryErrors(file, code)).toEqual([expected]);
   });
@@ -44,7 +44,7 @@ describe("dependency rule", { timeout: 60_000 }, () => {
   it.each([
     [API, 'import "@ai-quotes/domain"; import "@ai-quotes/db"; import "hono"; import "./app.ts";'],
     [DOMAIN, 'import "zod"; import "./pricing.ts";'],
-    ["apps/web/src/main.ts", 'import "@ai-quotes/api"; import "./style.css";'],
+    ["apps/web/src/main.tsx", 'import "@ai-quotes/api"; import "./style.css";'],
     ["apps/server/src/main.ts", 'import "@ai-quotes/api"; import "node:fs";'],
   ])("%s accepts %s", async (file, code) => {
     expect(await boundaryErrors(file, code)).toEqual([]);

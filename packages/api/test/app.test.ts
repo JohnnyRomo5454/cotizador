@@ -60,7 +60,7 @@ async function call(app: App, token: string | null, method: string, path: string
     headers: token === null ? {} : { authorization: `Bearer ${token}` },
     ...(body === undefined
       ? {}
-      : { body: typeof body === "string" || body instanceof Uint8Array ? body : JSON.stringify(body) }),
+      : { body: typeof body === "string" ? body : body instanceof Uint8Array ? new Uint8Array(body) : JSON.stringify(body) }),
   });
   const text = await response.text();
   const isJson = response.headers.get("content-type")?.startsWith("application/json") === true;

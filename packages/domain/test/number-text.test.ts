@@ -49,15 +49,18 @@ describe("typed numbers", () => {
     expect(formatMoney(-5, "en")).toBe("-$0.05");
     expect(formatQuantity(1_234_500, "en")).toBe("1,234.5");
     expect(formatPercent(88_750, "en")).toBe("8.875%");
+    expect(formatPercent(427_584, "en", 1)).toBe("42.8%");
   });
 });
+
+const ascii = (text: string) => Uint8Array.from(text, (char) => char.charCodeAt(0));
 
 describe("sniffImageType", () => {
   it("trusts the bytes and nothing else", () => {
     expect(sniffImageType(Uint8Array.of(0xff, 0xd8, 0xff, 0xe0))).toBe("image/jpeg");
     expect(sniffImageType(Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a))).toBe("image/png");
-    expect(sniffImageType(new TextEncoder().encode("RIFF0000WEBPVP8 "))).toBe("image/webp");
-    expect(sniffImageType(new TextEncoder().encode("<svg xmlns='x'/>"))).toBeNull();
+    expect(sniffImageType(ascii("RIFF0000WEBPVP8 "))).toBe("image/webp");
+    expect(sniffImageType(ascii("<svg xmlns='x'/>"))).toBeNull();
     expect(sniffImageType(new Uint8Array())).toBeNull();
   });
 });

@@ -1,0 +1,414 @@
+import { centsToText, customerDocument, formatMoney, type CustomerDocument } from "@ai-quotes/domain";
+import { useCallback, useEffect, useState } from "react";
+import { codeOf, type PriceItemView } from "../api.ts";
+import { useApp } from "../context.ts";
+import { readStored, writeStored } from "../preferences.ts";
+import { CustomerPicker } from "../screens/CustomerPicker.tsx";
+import { DuplicateButton, QuoteHeading, useLogo, type QuoteData } from "../screens/Quote.tsx";
+import { Dialog, Field, PageHeader, TextField } from "../ui/components.tsx";
+import { QuoteDocument } from "../ui/QuoteDocument.tsx";
+import { AddItem } from "./AddItem.tsx";
+import { AdjustmentFields, TaxFields } from "./Adjustments.tsx";
+import { formFromQuote, liveTotals, readableContent, readForm, type LineForm, type QuoteForm } from "./form.ts";
+import { LineRow } from "./LineRow.tsx";
+import { Photos } from "./Photos.tsx";
+import { backupSchema, decideStart, DraftSaver, type SaveStatus } from "./saver.ts";
+import { Totals } from "./Totals.tsx";
+
+const SAVE_DELAY_MS = 600;
+const MAX_LINES = 500;
+
+const backupKey = (quoteId: string) => `ai-quotes.draft.${quoteId}`;
+
+const draftText = (form: QuoteForm): string | null => {
+  const { draft } = readForm(form);
+  return draft === null ? null : JSON.stringify(draft);
+};
+
+/** Opens a draft, first settling what to do with changes this device still holds. */
+export function Editor({ data, onReload }: { data: QuoteData; onReload: () => void }) {
+  const [opening] = useState(() => {
+    const serverForm = formFromQuote(data.quote);
+    const saved = draftText(serverForm) ?? "";
+    const backup = readStored(backupKey(data.quote.id), backupSchema);
+    const start = decideStart(backup, { revision: data.quote.revision, draft: saved }, draftText);
+    return { serverForm, saved, start };
+  });
+  if (opening.start.kind === "ask") {
+    return <Conflict quoteId={data.quote.id} onReload={onReload} />;
+  }
+  const form = opening.start.kind === "restore" ? opening.start.form : opening.serverForm;
+  return <Draft data={data} initial={form} saved={opening.saved} onReload={onReload} />;
+}
+
+/** The quote changed elsewhere while this device held changes: the person decides. */
+function Conflict({ quoteId, onReload }: { quoteId: string; onReload: () => void }) {
+  const { api, t } = useApp();
+  const keepMine = async () => {
+    const backup = readStored(backupKey(quoteId), backupSchema);
+    const latest = await api.quote(quoteId);
+    if (backup !== null) writeStored(backupKey(quoteId), { ...backup, revision: latest.revision });
+    onReload();
+  };
+  return (
+    <div className="notice warn" role="alert">
+      <h2>{t.editor.conflictTitle}</h2>
+      <p>{t.editor.conflict}</p>
+      <div className="actions">
+        <button type="button" onClick={() => void keepMine()}>
+          {t.editor.keepMine}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            writeStored(backupKey(quoteId), null);
+            onReload();
+          }}
+        >
+          {t.editor.useTheirs}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+interface DraftProps {
+  readonly data: QuoteData;
+  readonly initial: QuoteForm;
+  /** The draft the server has, as JSON. */
+  readonly saved: string;
+  readonly onReload: () => void;
+}
+
+function Draft({ data, initial, saved, onReload }: DraftProps) {
+  const { api, t, locale } = useApp();
+  const { quote, company } = data;
+  const [form, setForm] = useState(initial);
+  const [status, setStatus] = useState<SaveStatus>("saved");
+  const [customer, setCustomer] = useState(data.customer);
+  const [focus, setFocus] = useState<{ id: string; field: "quantity" | "description" } | null>(null);
+  const [dialog, setDialog] = useState<"preview" | "customer" | null>(null);
+  const logo = useLogo(company);
+  // One saver for the life of the screen: it owns the revision being edited.
+  const [saver] = useState(
+    () =>
+      new DraftSaver({
+        revision: quote.revision,
+        saved,
+        delayMs: SAVE_DELAY_MS,
+        send: (revision, draft) => api.saveDraft(quote.id, revision, draft),
+        store: (backup) => {
+          writeStored(backupKey(quote.id), backup);
+        },
+        onStatus: setStatus,
+        codeOf,
+      }),
+  );
+  const { draft, errors } = readForm(form);
+  const live = liveTotals(form);
+
+  useEffect(() => {
+    saver.update(form, readForm(form).draft);
+  }, [saver, form]);
+  // Leaving the screen sends what is waiting instead of dropping it.
+  useEffect(
+    () => () => {
+      saver.flush();
+    },
+    [saver],
+  );
+  useEffect(() => {
+    if (status === "locked") onReload();
+  }, [status, onReload]);
+
+  const change = (changes: Partial<QuoteForm>) => {
+    setForm((current) => ({ ...current, ...changes }));
+  };
+  const changeLine = useCallback((id: string, changes: Partial<LineForm>) => {
+    setForm((current) => ({
+      ...current,
+      lines: current.lines.map((line) => (line.id === id ? { ...line, ...changes } : line)),
+    }));
+  }, []);
+  const removeLine = useCallback((id: string) => {
+    setForm((current) => ({ ...current, lines: current.lines.filter((line) => line.id !== id) }));
+  }, []);
+  const addLine = (line: Omit<LineForm, "id">, field: "quantity" | "description") => {
+    if (form.lines.length >= MAX_LINES) return;
+    const id = crypto.randomUUID();
+    setForm((current) => ({ ...current, lines: [...current.lines, { ...line, id }] }));
+    setFocus({ id, field });
+  };
+  const addItem = (item: PriceItemView) => {
+    addLine(
+      {
+        priceItemId: item.id,
+        description: item.name,
+        unit: item.unit,
+        quantity: "1",
+        price: centsToText(item.unitPriceCents),
+        costCents: item.unitCostCents ?? null,
+      },
+      "quantity",
+    );
+  };
+
+  const problem = (key: string) => {
+    const code = errors[key];
+    return code === undefined ? undefined : t.errorsInField[code];
+  };
+  const totalsById = new Map(live?.totals.lines.map((line) => [line.id, line.totalCents]));
+  const statusText = {
+    saved: t.editor.saved,
+    pending: t.editor.unsaved,
+    saving: t.editor.saving,
+    invalid: t.editor.invalid,
+    failed: t.editor.saveFailed,
+    conflict: t.editor.conflictTitle,
+    locked: t.editor.unsaved,
+  }[status];
+
+  if (status === "conflict") return <Conflict quoteId={quote.id} onReload={onReload} />;
+
+  return (
+    <>
+      <PageHeader title={t.editor.heading(quote.number)} />
+      <QuoteHeading quote={quote} />
+      <div className={`save-status ${status}`}>
+        <p role="status" data-testid="save-status" data-status={status}>
+          {statusText}
+        </p>
+        {status === "failed" && (
+          <button
+            type="button"
+            onClick={() => {
+              saver.flush();
+            }}
+          >
+            {t.common.retry}
+          </button>
+        )}
+      </div>
+
+      <div className="editor">
+        <div className="editor-main">
+          <section className="card">
+            <h2>{t.editor.details}</h2>
+            <TextField
+              label={t.editor.titleLabel}
+              value={form.title}
+              maxLength={200}
+              error={problem("title")}
+              onValue={(title) => {
+                change({ title });
+              }}
+            />
+            <div className="customer">
+              <p>
+                <span className="hint block">{t.editor.customerLabel}</span>
+                <strong>{customer.name}</strong>
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setDialog("customer");
+                }}
+              >
+                {t.editor.changeCustomer}
+              </button>
+            </div>
+            <TextField
+              className="short"
+              label={t.editor.validityLabel}
+              inputMode="numeric"
+              value={form.validityDays}
+              error={problem("validityDays")}
+              onValue={(validityDays) => {
+                change({ validityDays });
+              }}
+            />
+          </section>
+
+          <section className="card">
+            <h2>{t.editor.items}</h2>
+            {form.lines.length === 0 ? (
+              <p className="hint">{t.editor.noItems}</p>
+            ) : (
+              <ol className="lines">
+                {form.lines.map((line, index) => (
+                  <LineRow
+                    key={line.id}
+                    line={line}
+                    position={index + 1}
+                    totalCents={totalsById.get(line.id) ?? null}
+                    descriptionError={problem(`line.${line.id}.description`)}
+                    quantityError={problem(`line.${line.id}.quantity`)}
+                    priceError={problem(`line.${line.id}.price`)}
+                    focusQuantity={focus?.id === line.id && focus.field === "quantity"}
+                    focusDescription={focus?.id === line.id && focus.field === "description"}
+                    onChange={changeLine}
+                    onRemove={removeLine}
+                  />
+                ))}
+              </ol>
+            )}
+            <AddItem
+              onAdd={addItem}
+              onCustom={() => {
+                addLine(
+                  { priceItemId: null, description: "", unit: "each", quantity: "1", price: "", costCents: null },
+                  "description",
+                );
+              }}
+            />
+          </section>
+
+          <section className="card">
+            <h2>{t.editor.adjustments}</h2>
+            <AdjustmentFields
+              label={t.editor.discount}
+              value={form.discount}
+              error={problem("discount")}
+              onChange={(discount) => {
+                change({ discount });
+              }}
+            />
+            <TaxFields
+              taxes={form.taxes}
+              errors={errors}
+              onChange={(taxes) => {
+                change({ taxes });
+              }}
+            />
+            <AdjustmentFields
+              label={t.editor.deposit}
+              value={form.deposit}
+              error={problem("deposit")}
+              onChange={(deposit) => {
+                change({ deposit });
+              }}
+            />
+          </section>
+
+          <section className="card">
+            <h2>{t.editor.notes}</h2>
+            <Field label={t.editor.customerNotes} error={problem("notes")}>
+              {(ids) => (
+                <textarea
+                  {...ids}
+                  rows={3}
+                  maxLength={5000}
+                  value={form.notes}
+                  onChange={(event) => {
+                    change({ notes: event.target.value });
+                  }}
+                />
+              )}
+            </Field>
+            <Field label={t.editor.privateNotes} hint={t.editor.privateHint} error={problem("privateNotes")}>
+              {(ids) => (
+                <textarea
+                  {...ids}
+                  rows={3}
+                  maxLength={5000}
+                  value={form.privateNotes}
+                  onChange={(event) => {
+                    change({ privateNotes: event.target.value });
+                  }}
+                />
+              )}
+            </Field>
+          </section>
+
+          <Photos quoteId={quote.id} readOnly={false} />
+        </div>
+
+        <aside className="card summary" aria-label={t.editor.totals}>
+          <h2>{t.editor.totals}</h2>
+          <Totals live={live} lines={form.lines} taxes={form.taxes} />
+          <div className="actions">
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                setDialog("preview");
+              }}
+            >
+              {t.editor.preview}
+            </button>
+            {/* A copy is made from what is saved, so it waits for the save. */}
+            {status === "saved" && draft !== null && <DuplicateButton id={quote.id} />}
+          </div>
+        </aside>
+      </div>
+
+      {live !== null && (
+        <div className="total-bar">
+          <span>
+            {t.editor.total} <strong className="money">{formatMoney(live.totals.totalCents, locale)}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setDialog("preview");
+            }}
+          >
+            {t.editor.preview}
+          </button>
+        </div>
+      )}
+
+      {dialog === "customer" && (
+        <Dialog
+          title={t.editor.customerLabel}
+          onClose={() => {
+            setDialog(null);
+          }}
+        >
+          <CustomerPicker
+            selected={customer.id}
+            onSelect={(picked) => {
+              setCustomer(picked);
+              change({ customerId: picked.id });
+              setDialog(null);
+            }}
+          />
+        </Dialog>
+      )}
+      {dialog === "preview" && (
+        <Dialog
+          title={t.document.previewTitle}
+          wide
+          onClose={() => {
+            setDialog(null);
+          }}
+        >
+          <p className="hint">{t.document.previewNote}</p>
+          {live === null ? (
+            <p className="notice danger">{t.editor.tooLarge}</p>
+          ) : (
+            <QuoteDocument quote={preview(form, data, customer)} locale={company.locale} logoUrl={logo} />
+          )}
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+/** What the customer would see of what is on screen now, saved or not. */
+function preview(form: QuoteForm, { quote, company }: QuoteData, customer: QuoteData["customer"]): CustomerDocument {
+  const content = readableContent(form);
+  const days = Number(form.validityDays);
+  return customerDocument({
+    ...content,
+    companyName: company.name,
+    customerName: customer.name,
+    customerAddress: customer.address,
+    number: quote.number,
+    version: quote.version,
+    title: form.title,
+    notes: form.notes,
+    validUntil: null,
+    validityDays: Number.isInteger(days) && days >= 1 && days <= 365 ? days : quote.validityDays,
+  });
+}

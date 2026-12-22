@@ -24,7 +24,7 @@ export {
 } from "./quote-input.ts";
 export * from "./records.ts";
 export * from "./tenant.ts";
-export { nameKey, searchKey } from "./text.ts";
+export { lineTextSchema, nameKey, searchKey } from "./text.ts";
 export * from "./validity.ts";
 export * from "./customer-document.ts";
 export * from "./image.ts";

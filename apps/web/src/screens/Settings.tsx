@@ -1,0 +1,215 @@
+import type { Company } from "@ai-quotes/db";
+import { companyInputSchema, localeSchema, percentToText } from "@ai-quotes/domain";
+import { useState, type SyntheticEvent } from "react";
+import { useApp } from "../context.ts";
+import { AdjustmentFields, TaxFields } from "../editor/Adjustments.tsx";
+import { adjustmentForm, readCompanyNumbers, type CompanyForm as CompanyFields } from "../editor/form.ts";
+import { shrinkPicture } from "../images.ts";
+import { themeSchema } from "../preferences.ts";
+import { ErrorNote, Field, Loaded, PageHeader, SelectField, TextField } from "../ui/components.tsx";
+import { useAction, useResource } from "../ui/hooks.ts";
+import { useLogo } from "./Quote.tsx";
+
+const LOGO_SIDE = 600;
+const LANGUAGES = [
+  ["en", "English"],
+  ["es", "Español"],
+] as const;
+
+export function Settings() {
+  const { api, t, user, locale, theme, setLocale, setTheme, signOut } = useApp();
+  // Saving or changing the logo loads the settings again, with their new revision.
+  const company = useResource("company", () => api.company());
+  return (
+    <>
+      <PageHeader title={t.settings.title} />
+      {user.role === "owner" ? (
+        <Loaded resource={company}>
+          {(data) => (
+            <>
+              <CompanyForm key={data.revision} company={data} onSaved={company.reload} />
+              <Logo company={data} onChanged={company.reload} />
+            </>
+          )}
+        </Loaded>
+      ) : (
+        <p className="notice">{t.settings.ownerOnly}</p>
+      )}
+      <section className="card">
+        <h2>{t.settings.app}</h2>
+        <SelectField
+          label={t.settings.language}
+          value={locale}
+          onValue={(value) => {
+            setLocale(localeSchema.parse(value));
+          }}
+          options={LANGUAGES}
+        />
+        <SelectField
+          label={t.settings.theme}
+          value={theme}
+          onValue={(value) => {
+            setTheme(themeSchema.parse(value));
+          }}
+          options={themeSchema.options.map((option) => [option, t.settings.themes[option]] as const)}
+        />
+      </section>
+      <section className="card">
+        <h2>{t.settings.account}</h2>
+        <p>{t.settings.signedInAs(user.name, t.settings.roles[user.role])}</p>
+        <button type="button" onClick={signOut}>
+          {t.settings.signOut}
+        </button>
+      </section>
+    </>
+  );
+}
+
+function CompanyForm({ company, onSaved }: { company: Company; onSaved: () => void }) {
+  const { api, t } = useApp();
+  const [form, setForm] = useState<CompanyFields>(() => ({
+    name: company.name,
+    locale: company.locale,
+    timeZone: company.timeZone,
+    validityDays: String(company.validityDays),
+    deposit: adjustmentForm(company.deposit),
+    taxes: company.taxes.map((tax) => ({ id: tax.id, name: tax.name, rate: percentToText(tax.ratePpm) })),
+  }));
+  const [tried, setTried] = useState(false);
+  const [done, setDone] = useState(false);
+  const { busy, error, run } = useAction();
+  const change = (changes: Partial<typeof form>) => {
+    setDone(false);
+    setForm((current) => ({ ...current, ...changes }));
+  };
+  const { input, errors } = readCompanyNumbers(form);
+  const parsed = companyInputSchema.safeParse(input);
+  const zones = Intl.supportedValuesOf("timeZone");
+
+  const submit = (event: SyntheticEvent) => {
+    event.preventDefault();
+    setTried(true);
+    if (!parsed.success || Object.keys(errors).length > 0) return;
+    run(async () => {
+      await api.saveCompany(company.revision, parsed.data);
+      setDone(true);
+      onSaved();
+    });
+  };
+
+  return (
+    <form className="card" onSubmit={submit} noValidate>
+      <h2>{t.settings.company}</h2>
+      <TextField
+        label={t.settings.companyName}
+        value={form.name}
+        maxLength={200}
+        error={tried && form.name.trim() === "" ? t.errorsInField.required : undefined}
+        onValue={(name) => {
+          change({ name });
+        }}
+      />
+      <SelectField
+        label={t.settings.quoteLanguage}
+        value={form.locale}
+        onValue={(value) => {
+          change({ locale: localeSchema.parse(value) });
+        }}
+        options={LANGUAGES}
+      />
+      <SelectField
+        label={t.settings.timeZone}
+        value={form.timeZone}
+        onValue={(timeZone) => {
+          change({ timeZone });
+        }}
+        options={(zones.includes(form.timeZone) ? zones : [form.timeZone, ...zones]).map((zone) => [zone, zone] as const)}
+      />
+      <TextField
+        className="short"
+        label={t.settings.validity}
+        inputMode="numeric"
+        value={form.validityDays}
+        error={tried && errors["validityDays"] !== undefined ? t.errorsInField.days : undefined}
+        onValue={(validityDays) => {
+          change({ validityDays });
+        }}
+      />
+      <p className="hint">{t.settings.startingPoint}</p>
+      <h3>{t.settings.taxes}</h3>
+      <TaxFields
+        taxes={form.taxes}
+        errors={tried ? errors : {}}
+        onChange={(taxes) => {
+          change({ taxes });
+        }}
+      />
+      <AdjustmentFields
+        label={t.settings.deposit}
+        value={form.deposit}
+        error={tried && errors["deposit"] !== undefined ? t.errorsInField[errors["deposit"]] : undefined}
+        onChange={(deposit) => {
+          change({ deposit });
+        }}
+      />
+      <ErrorNote code={error} />
+      {done && (
+        <p className="notice ok" role="status">
+          {t.common.saved}
+        </p>
+      )}
+      <div className="actions end">
+        <button type="submit" className="primary" disabled={busy}>
+          {t.settings.saveCompany}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function Logo({ company, onChanged }: { company: Company; onChanged: () => void }) {
+  const { api, t } = useApp();
+  const url = useLogo(company);
+  const { busy, error, run } = useAction();
+  return (
+    <section className="card">
+      <h2>{t.settings.logo}</h2>
+      {url !== null && <img className="logo" src={url} alt={t.document.logo(company.name)} />}
+      <Field label={t.settings.chooseLogo} hint={t.settings.logoHint}>
+        {(ids) => (
+          <input
+            {...ids}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            disabled={busy}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file === undefined) return;
+              run(async () => {
+                await api.saveLogo(await shrinkPicture(file, LOGO_SIDE, "image/png"));
+                onChanged();
+              });
+            }}
+          />
+        )}
+      </Field>
+      <ErrorNote code={error} />
+      {url !== null && (
+        <button
+          type="button"
+          className="quiet"
+          disabled={busy}
+          onClick={() => {
+            run(async () => {
+              await api.removeLogo();
+              onChanged();
+            });
+          }}
+        >
+          {t.settings.removeLogo}
+        </button>
+      )}
+    </section>
+  );
+}

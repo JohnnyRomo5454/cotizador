@@ -17,6 +17,7 @@
     "vite": "^8.4.5"
   },
   "dependencies": {
+    "@ai-quotes/adapters": "*",
     "@ai-quotes/api": "*",
     "@ai-quotes/db": "*",
     "@ai-quotes/domain": "*",

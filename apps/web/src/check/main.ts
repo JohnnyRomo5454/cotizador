@@ -1,7 +1,8 @@
+import { memoryFileStorage } from "@ai-quotes/adapters";
 import { createApp } from "@ai-quotes/api";
 import { createTenantDatabase, DEMO_TENANT_ID } from "@ai-quotes/db";
 import { openSharedPglite } from "@ai-quotes/db/browser";
-import { runBackendCheck, type Backend, type CheckResult } from "./backend-check.ts";
+import { runBackendCheck, type Backend, type CheckResult } from "../backend-check.ts";
 import { SECOND_COMPANY } from "./companies.ts";
 import DatabaseWorker from "./database.worker.ts?worker";
 import "./style.css";
@@ -34,6 +35,7 @@ async function startBackends(): Promise<[Backend, Backend]> {
   const start = (tenantId: typeof DEMO_TENANT_ID): Backend => {
     const app = createApp({
       database,
+      files: memoryFileStorage(),
       now: () => new Date(),
       newId: () => crypto.randomUUID(),
       randomBytes: (length) => crypto.getRandomValues(new Uint8Array(length)),

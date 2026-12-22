@@ -19,7 +19,7 @@ test("the backend runs inside the browser, keeps companies apart and saves data"
     if (!isAsset && !url.startsWith("data:") && !url.startsWith("blob:")) outside.push(url);
   });
 
-  await page.goto("/");
+  await page.goto("/backend-check.html");
   await expect(page.getByRole("status")).toHaveText(READY);
   await expect(page.locator("#results li")).toHaveCount(6);
   await expect(page.locator('#results li[data-passed="true"]')).toHaveCount(6);
@@ -33,9 +33,9 @@ test("the backend runs inside the browser, keeps companies apart and saves data"
 
 test("several tabs share one database and lose nothing", async ({ context }) => {
   const [first, second] = [await context.newPage(), await context.newPage()];
-  await first.goto("/");
+  await first.goto("/backend-check.html");
   await expectVisits(first, 0);
-  await second.goto("/");
+  await second.goto("/backend-check.html");
   await expectVisits(second, 1);
 
   // Both write at the same time.
