@@ -17,7 +17,7 @@ Publicar la demo en un enlace gratuito y dejar lista la instalación para un cli
 
 ## Casos que deben tener test
 Además de los normales:
-- La demo funciona desde una subruta (`/cotizador/`), recargando en cualquier pantalla.
+- La demo funciona desde una subruta (`/ai-quotes/`), recargando en cualquier pantalla.
 - Primera visita en un celular lento: medir peso y tiempo de carga, con un límite comprobado en CI.
 - Navegador sin almacenamiento disponible o con datos de una versión anterior.
 - El servidor no arranca si falta una variable y dice cuál.

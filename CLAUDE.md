@@ -1,4 +1,4 @@
-# Reglas del repo Cotizador
+# Reglas del repo ai-quotes
 
 Dueño: Johnny Romo. Proyecto de portafolio para Upwork: **cotizador con IA para contratistas**. El contratista dicta o escribe el trabajo y sube fotos, la IA arma el borrador con SU lista de precios, él revisa, y el cliente aprueba desde un enlace.
 
