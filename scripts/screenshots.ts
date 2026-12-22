@@ -33,12 +33,15 @@ async function capture(
   await context.close();
 }
 
+/** For pictures of the home screen, which is where entering lands. */
+const asArrived = () => Promise.resolve();
+
 const openQuote = async (page: Page) => {
   await page.getByRole("link", { name: /Basement finishing/ }).click();
   await page.getByTestId("total").waitFor();
 };
 
-await capture("home-phone", PHONE, "light", async () => {});
+await capture("home-phone", PHONE, "light", asArrived);
 await capture("editor-desktop", DESKTOP, "light", openQuote);
 await capture("editor-phone", PHONE, "light", async (page) => {
   await openQuote(page);
@@ -55,6 +58,6 @@ await capture("price-list-desktop", DESKTOP, "light", async (page) => {
   await page.getByRole("link", { name: "Price list" }).click();
   await page.getByText("Paint ceiling").waitFor();
 });
-await capture("home-dark-desktop", DESKTOP, "dark", async () => {});
+await capture("home-dark-desktop", DESKTOP, "dark", asArrived);
 
 await browser.close();

@@ -24,6 +24,8 @@ Each point is covered by an automated test.
 - Every route except the health check and the demo entry requires a session. Session tokens are stored only as hashes and expire.
 - Employees never receive costs or margins.
 - Every input is validated and limited in size.
+- Only JPEG, PNG and WebP images are accepted, judged by their bytes and not by the declared type. SVG is refused.
+- Only the owner changes the company logo.
 - Unexpected failures return a generic message, without technical details.
 
 ## Current limits

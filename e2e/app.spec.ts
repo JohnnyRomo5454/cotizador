@@ -55,6 +55,8 @@ for (const viewport of VIEWPORTS) {
       await expect(preview.getByText("Robin Sample")).toBeVisible();
       await expect(preview.getByText("Two coats in the color you chose.")).toBeVisible();
       await expect(preview).not.toContainText(/margin|cost|under the mat/i);
+      // The job photo is for the contractor, and this company has no logo yet.
+      await expect(preview.getByRole("img")).toHaveCount(0);
       await expectNoOverflow(page, "the preview");
       await page.keyboard.press("Escape");
       await expect(preview).toBeHidden();

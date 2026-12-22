@@ -24,3 +24,8 @@
 20. **A quote copies price and cost from the list** when the line is added. Later changes to the list do not reach it. If a line's unit differs from the list, the price is not reused.
 21. **Imports never guess.** `1.234` could be one dollar or a thousand, so the row is reported instead. Cells that start like a formula are refused. An import saves all its rows or none, and a file without a cost column leaves costs as they were.
 22. **Same name and unit means same item**, ignoring case and spaces but not accents: "año" and "ano" are different words. Searches do ignore accents.
+23. **A draft saves itself, and keeps a copy in the browser until the server has it.** The copy belongs to one user, because an owner's holds costs that an employee must not read. Each save states the revision it started from; after a conflict the person chooses between their text and the saved one.
+24. **Photos are for the contractor.** They are attached to a draft and never appear in the customer's view. The browser re-encodes them before upload, which shrinks them and drops camera metadata (`e2e/photos.spec.ts`).
+25. **Routes live after the `#`, and there is no router or component library.** The demo is served as static files, where a path such as `/quotes/5` would not exist.
+26. **Typed numbers follow US notation:** `1,200` is twelve hundred and `1,5` is one and a half. Money is shown in US dollars in both languages, formatted for `en-US` or `es-US`.
+27. **The customer's view is built from a separate type** that has no field for cost or margin (`packages/domain/src/customer-document.ts`), so a screen cannot show them by mistake.

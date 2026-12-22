@@ -48,12 +48,18 @@ Every route is under `/api` and, except for the first two, needs `Authorization:
 | `GET, DELETE /session` | yes | yes |
 | `GET /company` | yes | yes |
 | `PUT /company` | yes | no |
+| `GET /company/logo` | yes | yes |
+| `PUT, DELETE /company/logo` | yes | no |
+| `GET /quotes/summary` | yes | yes |
+| `GET /quotes/:id/attachments` · `GET, PUT, DELETE /quotes/:id/attachments/:attachmentId` | yes | yes |
 | `GET, POST /customers` · `GET, PUT /customers/:id` · `PUT /customers/:id/archived` | yes | yes |
 | `GET /price-items` · `GET /price-items/:id` | yes | without costs |
 | `POST /price-items` · `PUT /price-items/:id` · `PUT /price-items/:id/archived` | yes | no |
 | `POST /price-items/import/preview` · `POST /price-items/import` | yes | no |
 | `GET, POST /quotes` · `GET /quotes/:id` · `GET /quotes/:id/versions/:version` · `GET /quotes/:id/history` | yes | without costs or margin |
 | `PUT /quotes/:id/draft` · `POST /quotes/:id/duplicate` · `POST /quotes/:id/revise` | yes | without costs or margin |
+
+The logo and photos are sent as raw JPEG, PNG or WebP bytes, recognized by their first bytes. A quote takes up to 20 photos, only while it is a draft, and they are never part of what the customer sees. The app chooses the id of a photo, so sending it twice stores it once. File bytes go through the `FileStorage` port: IndexedDB in the browser; the Node server still keeps them in memory and loses them on restart.
 
 An update carries the `revision` it started from. If someone saved in between, the answer is `409` and nothing is written. Lists take `search`, `limit` (up to 100) and `offset`, and return `items` and `total`.
 
