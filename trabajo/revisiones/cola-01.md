@@ -1,6 +1,6 @@
 # Revisión de la cola 01
 
-**Veredicto: CORREGIR.** Se encontraron tres fallos y los tres se arreglaron en la cola 02, cada uno con su test. La quinta fila de «Casos probados» no llega a fallo.
+**Veredicto: CORREGIR.** Se encontraron tres fallos y los tres se arreglaron en la cola 02, cada uno con su test.
 
 `npm run check` estaba en verde (175 tests de Vitest y 2 de Playwright) y la demo abría bien.
 

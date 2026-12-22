@@ -1,59 +1,49 @@
-# Reporte: Cola 01, base y cálculo de dinero
+# Reporte: Cola 02, datos, lista de precios y API
 
-**Estado:** terminada. **Revisión de la cola anterior:** no aplica, es la primera.
+**Estado:** terminada. **Revisión de la cola 01:** CORREGIR; tres fallos, ya arreglados y con test (`trabajo/revisiones/cola-01.md`).
 
 ## Qué se hizo
-- Workspaces según `docs/architecture.md`, TypeScript estricto y los scripts `check`, `test`, `lint`, `typecheck`, `dev` y `demo` (más `build`, `start` y `test:browser`).
-- **Viabilidad: funciona.** Hono + PGlite con RLS corre dentro del navegador y el mismo handler corre en Node.
-- `packages/domain`: dinero, cantidades, unidades, descuento, margen, impuestos, depósito, vigencia y máquina de estados.
-- Regla de lint propia para las dependencias entre paquetes y para los imports de Node.
-- CI (Node 22 y 24, solo lectura, acciones fijadas por commit), README, `SECURITY.md`, `LICENSE` y `.env.example`.
+- **Base de datos:** 12 tablas con `tenant_id` y RLS. Lo enviado queda congelado por la propia base, y el historial y las aceptaciones no se pueden reescribir.
+- **API:** sesión de dueño y de empleado (en la demo se entra con un botón), permisos, límites de tamaño y errores con código estable. La lista de rutas está en `docs/architecture.md`.
+- **Clientes y precios:** crear, editar, archivar, restaurar y buscar sin importar acentos.
+- **Importar CSV:** en inglés o español, con vista previa de lo nuevo, lo que cambia y los errores de cada fila.
+- **Cotizaciones:** borrador, líneas, versiones, número correlativo por empresa, duplicar, revisar e historial.
+- **Datos de ejemplo:** Maple Harbor Renovations, con 60 partidas, 8 clientes y 12 cotizaciones en los seis estados.
 
 ## Criterios de aceptación
 | Criterio | Cómo se comprobó |
 |---|---|
-| Clon limpio y sin `.env`: `npm ci && npm run check` | Clon aparte, código de salida 0. También en GitHub Actions con Node 22 y 24 |
-| Viabilidad en navegador y en Node | `e2e/browser-backend.spec.ts` (sobre la versión de producción) y `tests/backend-check.test.ts` (en proceso y por HTTP) |
-| El import prohibido hace fallar el lint | `npm run lint` con `node:fs` en `packages/api` termina en error; 23 casos en `tests/lint-boundaries.test.ts` |
-| `npm run check` en verde | 175 tests de Vitest y 2 de Playwright |
+| Toda ruta valida con Zod y tiene test de permiso | `packages/api/test/app.test.ts` recorre todas las rutas con dueño, empleado, otra empresa y sin sesión. Si se añade una ruta sin caso, falla |
+| La misma batería de repositorios pasa en PGlite | `packages/db/test/repository-suite.ts` y `isolation-suite.ts`, 100 casos |
+| `npm run check` en verde | Clon limpio y sin `.env`: 408 tests de Vitest y 2 de Playwright |
 
-Los casos pedidos tienen test: medio exacto, cantidades enormes, cero, negativos, descuento mayor que el subtotal, varios impuestos, línea sin precio y las 36 combinaciones de estado y evento.
+Los casos pedidos tienen test: otra empresa en cada tabla y cada ruta, ediciones simultáneas, números sin repetir, precios que cambian después y los CSV problemáticos.
+
+**Comprobaciones extra, hechas una vez y que no quedan en el repo:**
+- Los mismos 100 casos pasaron en PostgreSQL 16 real, con hasta 20 conexiones a la vez y un usuario que no es superusuario.
+- Al romper el RLS a propósito, los tests fallaron, como debían.
 
 ## Qué falló y cómo se arregló
-- **Al recargar la página se perdían los datos.** PGlite no guarda en IndexedDB al confirmar una transacción. Se arregló en `packages/db/src/pglite.ts` y tiene test.
-- **PGlite entra como superusuario y se salta RLS.** Cada transacción de empresa cambia antes a un rol restringido.
+- **En PostgreSQL real, un dueño que no es superusuario no podía cambiar al rol restringido.** PGlite no lo mostraba. Se corrigió en la migración.
+- **El worker de PGlite tardaba unos 120 ms por sentencia**, porque guardaba todo cada vez. Ahora se guarda una vez por transacción.
 
-## Decisiones tomadas (en `docs/decisions.md`, 10 a 16)
-- Los impuestos se calculan sobre el subtotal ya con descuento y no se acumulan entre sí.
-- Un descuento mayor que el subtotal se limita y bloquea el envío. Un depósito fijo mayor que el total solo se limita.
-- El margen es sobre el precio, no sobre el costo.
-- La cotización vale hasta el final de su último día, en la zona horaria de la empresa.
+## Decisiones tomadas (en `docs/decisions.md`, 17 a 22)
+- El empleado prepara cotizaciones, pero no recibe costos ni margen, y no toca precios ni ajustes.
+- Un precio dudoso en el CSV, como `1.234`, se marca como error. No se adivina.
+- Importar un artículo que ya existe (mismo nombre y unidad) actualiza su precio.
 
 ## Qué queda
-- **Para la cola 02:** la tabla `customer` y sus dos rutas son lo mínimo para probar la viabilidad. No hay sesión, así que el servidor de Node responde 401 en todo menos `/api/health`. Se puede reescribir la migración `0001`, porque nada está desplegado.
-- **Para la cola 03:** la página actual es provisional y solo está en inglés.
-- `packages/ai` y `packages/adapters` están vacíos a propósito.
+- **Para la cola 03:**
+  - La página actual sigue siendo provisional. Abre la base con `openSharedPglite` y un worker, y hay que mantenerlo así: con una base por pestaña se pierden datos.
+  - En el navegador la primera visita tardó unos 7 segundos aquí y las siguientes unos 3, con las comprobaciones de la página incluidas. Conviene mostrar un estado de carga.
+- **Para la cola 05:** no hay ruta para enviar, aceptar ni rechazar. La lógica ya existe y es idempotente (`changeQuote`, `recordAcceptance`).
+- **Para la cola 06:** falta el adaptador de PostgreSQL y el inicio de sesión real. Fuera de la demo no se puede entrar. No hay límite de intentos por minuto.
+- El historial no guarda cada edición del borrador, solo los cambios de estado.
 
 ## Para decidir (Johnny; no bloquea)
-1. **Una cotización vencida o rechazada no se puede revisar**, porque el diagrama de `docs/architecture.md` no lo permite. Con lo planeado, habría que duplicarla.
-2. **Los impuestos se aplican a toda la cotización.** No se puede cobrar impuesto a los materiales y dejar la mano de obra exenta.
-
-## Avisos
-- El repo en GitHub se llama `cotizador`; el proyecto y los paquetes se llaman `ai-quotes`.
-- El reporte privado de vulnerabilidades de GitHub está desactivado. `SECURITY.md` pide abrir un issue sin detalles.
-- La compilación muestra avisos de `eval` que vienen de PGlite, no de nuestro código.
-- La instalación automática del navegador en una máquina que no lo tiene no se ejecutó aquí; solo se comprobó que detecta que falta. El CI lo instala en un paso aparte.
-- pglite.dev, hono.dev y postgresql.org están bloqueados en este entorno. Se leyó la misma documentación en los repositorios oficiales de GitHub.
+1. **Revisar una cotización vencida o rechazada:** sigue sin permitirse; hay que duplicarla.
+2. **Impuestos por línea:** siguen aplicándose a toda la cotización. Cambiarlo es más barato antes de la cola 03, que hace el editor.
+3. **¿Puede el empleado cambiar el precio dentro de una cotización?** Hoy sí, aunque no puede tocar la lista de precios.
 
 ## Dependencias nuevas
-Todas tienen versiones recientes publicadas y `npm audit` no encontró vulnerabilidades.
-
-| Paquete | Licencia | Por qué no a mano |
-|---|---|---|
-| `zod` | MIT | Validación exigida por `CLAUDE.md` |
-| `hono`, `@hono/node-server` | MIT | Rutas con estándares web y su adaptador de Node |
-| `@electric-sql/pglite` | Apache-2.0 | Postgres dentro del navegador |
-| `vite` | MIT | Compila la app web |
-| `vitest`, `eslint`, `typescript-eslint` | MIT | Tests y análisis exigidos por `CLAUDE.md` |
-| `typescript`, `@playwright/test` | Apache-2.0 | Ídem. TypeScript en 6.0 porque `typescript-eslint` aún no admite la 7. Playwright fijado en 1.63.0, la versión con navegador en este entorno |
-| `@types/node` | MIT | Tipos de Node |
+Ninguna.
