@@ -1,5 +1,12 @@
-export type { Database, Queryable, TenantDatabase } from "./database.ts";
-export { insertCustomer, listCustomers, type Customer } from "./customers.ts";
+export * from "./companies.ts";
+export * from "./customers.ts";
+export type { Database, Queryable, TenantDatabase, TenantTransaction } from "./database.ts";
+export { DEMO_TENANT_ID, seedDemo } from "./demo.ts";
+export { DataError, TransitionError, type DataErrorCode } from "./errors.ts";
 export { migrate } from "./migrations.ts";
 export { openPglite } from "./pglite.ts";
+export * from "./price-items.ts";
+export * from "./quote-files.ts";
+export * from "./quotes.ts";
+export type { Page, PageRequest } from "./rows.ts";
 export { createTenantDatabase } from "./tenant-database.ts";

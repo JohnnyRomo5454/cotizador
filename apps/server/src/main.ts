@@ -1,18 +1,24 @@
 import { mkdir } from "node:fs/promises";
 import { createApp } from "@ai-quotes/api";
-import { createTenantDatabase, migrate, openPglite } from "@ai-quotes/db";
+import { createTenantDatabase, DEMO_TENANT_ID, migrate, openPglite, seedDemo } from "@ai-quotes/db";
 import { readConfig, startServer } from "./server.ts";
 
 const config = readConfig(process.env);
 await mkdir(config.DATA_DIR, { recursive: true });
 const database = await openPglite(config.DATA_DIR);
 await migrate(database);
+const tenants = createTenantDatabase(database);
+const now = () => new Date();
+const newId = () => crypto.randomUUID();
+if (config.DEMO_MODE) await seedDemo(tenants, { now: now(), newId });
 
 const app = createApp({
-  database: createTenantDatabase(database),
-  // There is no sign-in yet, so every company route answers 401.
-  resolveTenant: () => null,
-  newId: () => crypto.randomUUID(),
+  database: tenants,
+  now,
+  newId,
+  randomBytes: (length) => crypto.getRandomValues(new Uint8Array(length)),
+  // Outside the demo there is no way to sign in yet, so company routes answer 401.
+  demoTenantId: config.DEMO_MODE ? DEMO_TENANT_ID : null,
   onUnexpectedError: (error) => {
     // Database messages can quote customer data, so only the kind of error is logged.
     console.error("Unexpected error:", error instanceof Error ? error.name : typeof error);

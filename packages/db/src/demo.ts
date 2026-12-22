@@ -1,0 +1,113 @@
+import { tenantIdSchema, type TenantId } from "@ai-quotes/domain";
+import { createCompany, createUser } from "./companies.ts";
+import { createCustomer } from "./customers.ts";
+import type { TenantDatabase, TenantTransaction } from "./database.ts";
+import {
+  DEMO_COMPANY,
+  DEMO_CUSTOMERS,
+  DEMO_PRICES,
+  DEMO_QUOTES,
+  DEMO_USERS,
+  type DemoQuote,
+} from "./demo-data.ts";
+import { createPriceItem, type PriceItem } from "./price-items.ts";
+import { recordAcceptance } from "./quote-files.ts";
+import { changeQuote, createQuote, saveDraft } from "./quotes.ts";
+
+export const DEMO_TENANT_ID: TenantId = tenantIdSchema.parse("de300000-0000-4000-8000-000000000001");
+
+const MS_PER_DAY = 86_400_000;
+
+export interface SeedOptions {
+  readonly now: Date;
+  readonly newId: () => string;
+  /** Another company with the same sample data. Defaults to the demo company. */
+  readonly tenantId?: TenantId;
+}
+
+/**
+ * Creates the sample company with its price list, customers and quotes. Does
+ * nothing when it already exists, so it is safe on every start.
+ */
+export async function seedDemo(database: TenantDatabase, options: SeedOptions): Promise<void> {
+  const { now, newId } = options;
+  await database.withTenant(options.tenantId ?? DEMO_TENANT_ID, async (tx) => {
+    if (!(await createCompany(tx, DEMO_COMPANY))) return;
+
+    const users = DEMO_USERS.map((user) => ({ id: newId(), ...user }));
+    for (const user of users) await createUser(tx, user);
+    const ownerId = users.find((user) => user.role === "owner")?.id ?? null;
+
+    const items = new Map<string, PriceItem>();
+    for (const [category, prices] of Object.entries(DEMO_PRICES)) {
+      for (const [name, unit, unitPriceCents, unitCostCents] of prices) {
+        const input = { name, description: "", category, unit, unitPriceCents, unitCostCents };
+        items.set(name, await createPriceItem(tx, newId(), input));
+      }
+    }
+    const customerIds: string[] = [];
+    for (const input of DEMO_CUSTOMERS) {
+      customerIds.push((await createCustomer(tx, newId(), input)).id);
+    }
+    for (const sample of DEMO_QUOTES) {
+      const customerId = customerIds[sample.customer];
+      if (customerId === undefined) throw new RangeError(`No customer for "${sample.title}"`);
+      await seedQuote(tx, sample, { customerId, ownerId, items, now, newId });
+    }
+  });
+}
+
+interface SeedContext {
+  readonly customerId: string;
+  readonly ownerId: string | null;
+  readonly items: ReadonlyMap<string, PriceItem>;
+  readonly now: Date;
+  readonly newId: () => string;
+}
+
+async function seedQuote(tx: TenantTransaction, sample: DemoQuote, context: SeedContext) {
+  const { customerId, ownerId, items, newId } = context;
+  const at = (daysAgo: number) => new Date(context.now.getTime() - daysAgo * MS_PER_DAY);
+  const author = { userId: ownerId, now: at(sample.daysAgo) };
+
+  const draft = await createQuote(tx, newId(), { customerId, title: sample.title }, author);
+  let quote = await saveDraft(
+    tx,
+    draft.id,
+    draft.revision,
+    {
+      customerId,
+      title: sample.title,
+      notes: sample.notes ?? "",
+      privateNotes: sample.privateNotes ?? "",
+      validityDays: draft.validityDays,
+      taxes: draft.taxes,
+      deposit: draft.deposit,
+      discount: sample.discountPpm === undefined ? null : { kind: "rate", ratePpm: sample.discountPpm },
+      lines: sample.lines.map(([name, quantityThousandths]) => {
+        const item = items.get(name);
+        return {
+          id: newId(),
+          priceItemId: item?.id ?? null,
+          description: name,
+          unit: item?.unit ?? "each",
+          quantityThousandths,
+        };
+      }),
+    },
+    author,
+  );
+  for (const [type, daysAgo] of sample.story) {
+    const byContractor = type === "send" || type === "revise";
+    const actor = { userId: byContractor ? ownerId : null, now: at(daysAgo) };
+    quote = await changeQuote(tx, quote.id, { type, version: quote.currentVersion }, actor);
+    if (type === "accept") {
+      await recordAcceptance(tx, {
+        quoteId: quote.id,
+        version: quote.version,
+        signerName: quote.sentParties?.customerName ?? "",
+        acceptedAt: actor.now,
+      });
+    }
+  }
+}

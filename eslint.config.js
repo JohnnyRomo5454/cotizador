@@ -21,6 +21,8 @@ export default tseslint.config(
       "local/workspace-boundaries": "error",
       "@typescript-eslint/ban-ts-comment": "error",
       "@typescript-eslint/switch-exhaustiveness-check": "error",
+      // Naming a property to leave it out of a copy is the clearest way to drop it.
+      "@typescript-eslint/no-unused-vars": ["error", { ignoreRestSiblings: true }],
       eqeqeq: "error",
       "no-warning-comments": ["error", { terms: ["todo", "fixme", "hack"], location: "anywhere" }],
       "no-restricted-syntax": [

@@ -1,1 +1,4 @@
-export { createApp, type AppDependencies } from "./app.ts";
+export { createApp } from "./app.ts";
+export type { AppDependencies } from "./context.ts";
+export type { ErrorBody } from "./errors.ts";
+export { can, type Permission } from "./permissions.ts";

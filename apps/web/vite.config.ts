@@ -6,4 +6,5 @@ export default defineConfig({
   // PGlite loads its own WebAssembly and data files.
   // https://pglite.dev/docs/bundler-support#vite
   optimizeDeps: { exclude: ["@electric-sql/pglite"] },
+  worker: { format: "es" },
 });

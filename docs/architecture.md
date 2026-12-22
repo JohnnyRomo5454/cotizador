@@ -34,9 +34,30 @@ Dependency rule: `domain` ← `db`, `ai`, `adapters` ← `api` ← `apps`. The l
 
 ## Data
 
-`company` · `user` · `customer` · `price_item` · `quote` · `quote_version` · `quote_line` · `attachment` · `public_link` · `acceptance` · `event`
+`company` · `user` · `session` · `customer` · `price_item` · `quote` · `quote_version` · `quote_line` · `attachment` · `public_link` · `acceptance` · `event`
 
-Every table carries `tenant_id` and has row-level security.
+Every table carries `tenant_id` and has row-level security. A request runs in one transaction that switches to a restricted role and names its company; the database fills in `tenant_id` and refuses anything else. A sent `quote_version` and its lines are frozen by a trigger, and `event` and `acceptance` can only be added to.
+
+## API
+
+Every route is under `/api` and, except for the first two, needs `Authorization: Bearer <token>`. Errors are `{ "error": { "code", "message", "fields"? } }`; the interface translates `code`.
+
+| Route | Owner | Employee |
+|---|---|---|
+| `GET /health` · `POST /session/demo` | public | public |
+| `GET, DELETE /session` | yes | yes |
+| `GET /company` | yes | yes |
+| `PUT /company` | yes | no |
+| `GET, POST /customers` · `GET, PUT /customers/:id` · `PUT /customers/:id/archived` | yes | yes |
+| `GET /price-items` · `GET /price-items/:id` | yes | without costs |
+| `POST /price-items` · `PUT /price-items/:id` · `PUT /price-items/:id/archived` | yes | no |
+| `POST /price-items/import/preview` · `POST /price-items/import` | yes | no |
+| `GET, POST /quotes` · `GET /quotes/:id` · `GET /quotes/:id/versions/:version` · `GET /quotes/:id/history` | yes | without costs or margin |
+| `PUT /quotes/:id/draft` · `POST /quotes/:id/duplicate` · `POST /quotes/:id/revise` | yes | without costs or margin |
+
+An update carries the `revision` it started from. If someone saved in between, the answer is `409` and nothing is written. Lists take `search`, `limit` (up to 100) and `offset`, and return `items` and `total`.
+
+In the browser one tab's worker owns PostgreSQL and the other tabs send it their queries, so all of them share one database.
 
 ## Quote lifecycle
 

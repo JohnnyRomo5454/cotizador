@@ -5,15 +5,26 @@ export interface Queryable {
   query(sql: string, params?: readonly unknown[]): Promise<unknown[]>;
 }
 
-/** Owner access: migrations only. Row-level security does not restrict it. */
-export interface Database {
-  /** Runs a script of several statements atomically. */
+export interface OwnerTransaction extends Queryable {
+  /** Runs a script of several statements. */
   executeScript(sql: string): Promise<void>;
-  transaction<T>(work: (tx: Queryable) => Promise<T>): Promise<T>;
+}
+
+/** Owner access, for migrations. Row-level security does not restrict it. */
+export interface Database {
+  transaction<T>(work: (tx: OwnerTransaction) => Promise<T>): Promise<T>;
   close(): Promise<void>;
+}
+
+/**
+ * A transaction restricted to one company. Repositories only accept this type,
+ * so there is no way to call them without a company.
+ */
+export interface TenantTransaction extends Queryable {
+  readonly tenantId: TenantId;
 }
 
 /** The only access handed to request handlers. */
 export interface TenantDatabase {
-  withTenant<T>(tenantId: TenantId, work: (tx: Queryable) => Promise<T>): Promise<T>;
+  withTenant<T>(tenantId: TenantId, work: (tx: TenantTransaction) => Promise<T>): Promise<T>;
 }

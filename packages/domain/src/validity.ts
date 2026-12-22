@@ -6,6 +6,15 @@ const MS_PER_DAY = 86_400_000;
 export const calendarDateSchema = z.iso.date();
 export const validityDaysSchema = z.int().min(1).max(365);
 
+export function isKnownTimeZone(timeZone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The date on the wall calendar of a time zone (IANA name) at a given instant. */
 export function calendarDateIn(timeZone: string, instant: Date): string {
   const parts = new Intl.DateTimeFormat("en-US", {

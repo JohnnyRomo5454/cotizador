@@ -1,6 +1,12 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-test("the backend runs inside the browser with tenant isolation", async ({ page, baseURL }) => {
+const READY = "The backend is running in this browser tab.";
+
+async function expectVisits(page: Page, earlier: number): Promise<void> {
+  await expect(page.locator("#visits")).toHaveText(`Records kept from earlier visits: ${String(earlier)}`);
+}
+
+test("the backend runs inside the browser, keeps companies apart and saves data", async ({ page, baseURL }) => {
   const problems: string[] = [];
   const outside: string[] = [];
   page.on("console", (message) => {
@@ -14,17 +20,30 @@ test("the backend runs inside the browser with tenant isolation", async ({ page,
   });
 
   await page.goto("/");
+  await expect(page.getByRole("status")).toHaveText(READY);
+  await expect(page.locator("#results li")).toHaveCount(6);
+  await expect(page.locator('#results li[data-passed="true"]')).toHaveCount(6);
+  await expectVisits(page, 0);
 
-  await expect(page.getByRole("status")).toHaveText("The backend is running in this browser tab.");
-  await expect(page.locator("#results li")).toHaveCount(4);
-  await expect(page.locator('#results li[data-passed="true"]')).toHaveCount(4);
+  await page.reload();
+  await expectVisits(page, 1);
   expect(problems).toEqual([]);
   expect(outside).toEqual([]);
 });
 
-test("data survives a reload", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.locator("#visits")).toHaveText("Records kept from earlier visits: 0");
-  await page.reload();
-  await expect(page.locator("#visits")).toHaveText("Records kept from earlier visits: 1");
+test("several tabs share one database and lose nothing", async ({ context }) => {
+  const [first, second] = [await context.newPage(), await context.newPage()];
+  await first.goto("/");
+  await expectVisits(first, 0);
+  await second.goto("/");
+  await expectVisits(second, 1);
+
+  // Both write at the same time.
+  await Promise.all([first.reload(), second.reload()]);
+  for (const page of [first, second]) await expect(page.getByRole("status")).toHaveText(READY);
+
+  // The tab that owns the database closes and the other one takes over.
+  await first.close();
+  await second.reload();
+  await expectVisits(second, 4);
 });

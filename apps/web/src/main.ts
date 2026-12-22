@@ -1,13 +1,14 @@
 import { createApp } from "@ai-quotes/api";
-import { createTenantDatabase, migrate, openPglite } from "@ai-quotes/db";
-import { tenantIdSchema } from "@ai-quotes/domain";
-import { runBackendCheck, type CheckResult } from "./backend-check.ts";
+import { createTenantDatabase, DEMO_TENANT_ID } from "@ai-quotes/db";
+import { openSharedPglite } from "@ai-quotes/db/browser";
+import { runBackendCheck, type Backend, type CheckResult } from "./backend-check.ts";
+import { SECOND_COMPANY } from "./companies.ts";
+import DatabaseWorker from "./database.worker.ts?worker";
 import "./style.css";
 
-const TENANT_HEADER = "x-check-company";
 /** Never contacted: requests are handled inside the page. */
 const ORIGIN = "https://ai-quotes.test";
-const RETURNING_COMPANY = "00000000-0000-4000-8000-000000000001";
+const VISIT = "Visit";
 
 function element(id: string): HTMLElement {
   const found = document.getElementById(id);
@@ -26,39 +27,46 @@ function render(results: readonly CheckResult[]): void {
   );
 }
 
-async function run(): Promise<void> {
-  const database = await openPglite("idb://ai-quotes-check");
-  await migrate(database);
-  const app = createApp({
-    database: createTenantDatabase(database),
-    resolveTenant: (request) =>
-      tenantIdSchema.safeParse(request.headers.get(TENANT_HEADER)).data ?? null,
-    newId: () => crypto.randomUUID(),
-    onUnexpectedError: (error) => {
-      console.error("Unexpected backend error", error);
-    },
-  });
-  const send = async (request: Request) => app.fetch(request);
-
-  const results = await runBackendCheck({
-    send,
-    origin: ORIGIN,
-    tenantHeader: TENANT_HEADER,
-    newId: () => crypto.randomUUID(),
-  });
-  render(results);
-
-  const headers = { [TENANT_HEADER]: RETURNING_COMPANY, "content-type": "application/json" };
-  const before = await send(new Request(`${ORIGIN}/api/customers`, { headers }));
-  const saved = ((await before.json()) as { customers: unknown[] }).customers.length;
-  await send(
-    new Request(`${ORIGIN}/api/customers`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ name: `Visit ${String(saved + 1)}` }),
-    }),
+async function startBackends(): Promise<[Backend, Backend]> {
+  const database = createTenantDatabase(
+    await openSharedPglite(new DatabaseWorker(), "ai-quotes-preview"),
   );
-  element("visits").textContent = `Records kept from earlier visits: ${String(saved)}`;
+  const start = (tenantId: typeof DEMO_TENANT_ID): Backend => {
+    const app = createApp({
+      database,
+      now: () => new Date(),
+      newId: () => crypto.randomUUID(),
+      randomBytes: (length) => crypto.getRandomValues(new Uint8Array(length)),
+      demoTenantId: tenantId,
+      onUnexpectedError: (error) => {
+        console.error("Unexpected backend error", error);
+      },
+    });
+    return { origin: ORIGIN, send: async (request) => app.fetch(request) };
+  };
+  return [start(DEMO_TENANT_ID), start(SECOND_COMPANY)];
+}
+
+/** Adds one record per visit and says how many there were before. */
+async function countVisit({ origin, send }: Backend): Promise<number> {
+  const signIn = await send(
+    new Request(`${origin}/api/session/demo`, { method: "POST", body: '{"role":"owner"}' }),
+  );
+  const { token } = (await signIn.json()) as { token: string };
+  const headers = { authorization: `Bearer ${token}` };
+  const list = await send(new Request(`${origin}/api/customers?search=${VISIT}`, { headers }));
+  const { total } = (await list.json()) as { total: number };
+  const body = JSON.stringify({ name: VISIT });
+  await send(new Request(`${origin}/api/customers`, { method: "POST", headers, body }));
+  return total;
+}
+
+async function run(): Promise<void> {
+  const [first, second] = await startBackends();
+  const results = await runBackendCheck(first, second);
+  render(results);
+  const visits = await countVisit(first);
+  element("visits").textContent = `Records kept from earlier visits: ${String(visits)}`;
   element("status").textContent = results.every((result) => result.passed)
     ? "The backend is running in this browser tab."
     : "Some checks did not pass.";

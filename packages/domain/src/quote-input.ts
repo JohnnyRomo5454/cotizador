@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { centsSchema, quantityThousandthsSchema, ratePpmSchema } from "./amounts.ts";
+import { lineTextSchema } from "./text.ts";
 
 /** Hour, single item, square foot, square meter, linear foot, and a fixed price for the whole job. */
 export const unitSchema = z.enum(["hour", "each", "sq_ft", "sq_m", "linear_ft", "lump_sum"]);
@@ -7,7 +8,7 @@ export type Unit = z.infer<typeof unitSchema>;
 
 export const quoteLineSchema = z.strictObject({
   id: z.string().min(1),
-  description: z.string().trim().min(1).max(500),
+  description: lineTextSchema(500),
   unit: unitSchema,
   quantityThousandths: quantityThousandthsSchema,
   /** `null` means "no price yet", which blocks sending. Zero is a real price: free. */
@@ -26,12 +27,12 @@ export type Adjustment = z.infer<typeof adjustmentSchema>;
 
 export const taxSchema = z.strictObject({
   id: z.string().min(1),
-  name: z.string().trim().min(1).max(100),
+  name: lineTextSchema(100),
   ratePpm: ratePpmSchema,
 });
 export type Tax = z.infer<typeof taxSchema>;
 
-function hasUniqueIds(items: readonly { readonly id: string }[]): boolean {
+export function hasUniqueIds(items: readonly { readonly id: string }[]): boolean {
   return new Set(items.map((item) => item.id)).size === items.length;
 }
 

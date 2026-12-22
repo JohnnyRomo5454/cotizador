@@ -18,3 +18,9 @@
 14. **A quote is valid through the end of its last day** in the company's time zone.
 15. **Every lifecycle event names a version.** A repeat of an event that already happened succeeds without doing anything; an event about an older version is refused.
 16. **TypeScript runs without a build step on Node 22.18+**, which strips types natively. TypeScript stays on 6.0 because typescript-eslint does not support 7 yet.
+17. **Browser tabs share one database** through [PGlite's worker](https://pglite.dev/docs/multi-tab-worker). With one instance per tab, two tabs overwrote each other's data. Errors lose their PostgreSQL code on the way, so repositories never branch on error codes.
+18. **Sessions are random tokens in a header**, stored only as a hash and valid for 12 hours. A cookie is not possible in the demo, because a page cannot set one on a request it answers itself. A real sign-in is still to be built; until then only the demo has a way in.
+19. **Employees prepare quotes; the owner decides prices.** Employees do not receive costs or margins at all, and they cannot change the price list or the settings.
+20. **A quote copies price and cost from the list** when the line is added. Later changes to the list do not reach it. If a line's unit differs from the list, the price is not reused.
+21. **Imports never guess.** `1.234` could be one dollar or a thousand, so the row is reported instead. Cells that start like a formula are refused. An import saves all its rows or none, and a file without a cost column leaves costs as they were.
+22. **Same name and unit means same item**, ignoring case and spaces but not accents: "año" and "ano" are different words. Searches do ignore accents.

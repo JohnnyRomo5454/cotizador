@@ -20,9 +20,14 @@ Each point is covered by an automated test.
   row-level security and tied to one company.
 - Reading, changing or writing another company's rows is refused by the database
   itself, not only by the application.
-- Requests that are not tied to a company are refused.
+- Sent quotes, their history and their acceptances cannot be rewritten, not even by the application.
+- Every route except the health check and the demo entry requires a session. Session tokens are stored only as hashes and expire.
+- Employees never receive costs or margins.
+- Every input is validated and limited in size.
 - Unexpected failures return a generic message, without technical details.
 
 ## Current limits
 
-There is no sign-in yet. The Node server therefore refuses every company route.
+There is no real sign-in yet. Outside the demo the Node server therefore refuses
+every company route. `DEMO_MODE=true` lets anyone in without a password, so it
+must never be used where real data is kept.

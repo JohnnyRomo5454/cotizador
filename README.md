@@ -2,11 +2,15 @@
 
 AI-assisted quotes for contractors: describe the job by voice or text, add photos, review the draft built from **your own price list**, and send your customer a link to approve it.
 
-**Status: in development.** The foundation and the money calculations are ready. The app screens, the AI draft and the customer link are planned, not built yet.
+**Status: in development.** The database, the API and the money calculations are ready. The app screens, the AI draft and the customer link are planned, not built yet.
 
 ## What works today
 
 - **Exact money.** Prices are whole cents and quantities are thousandths, so nothing is lost to floating point. Line totals, discounts, several taxes, a suggested deposit and the contractor's margin are calculated by code.
+- **Your price list, imported safely.** A CSV from Excel, in English or Spanish, is previewed first: what is new, what changes and what is wrong with each row. Doubtful prices are reported, never guessed.
+- **Quotes that stay put.** Each one keeps the prices it was written with, has its own number and history, and can be duplicated or revised.
+- **Owner and employee roles.** Employees prepare quotes without ever receiving costs or margins.
+- **Two people cannot overwrite each other.** The second save is refused instead of silently winning.
 - **Nothing goes out half-priced.** A line without a price, an empty quote or a discount larger than the job blocks sending.
 - **A strict quote lifecycle.** Changing a sent quote starts a new version, and an old or expired version cannot be accepted. Sending, accepting or declining twice has the same effect as doing it once.
 - **One backend, two places.** The same API and PostgreSQL rules run inside a browser tab and on a Node server.
@@ -34,7 +38,7 @@ The first `npm run check` downloads a test browser if the machine does not have 
 | `npm test` | Unit and integration tests |
 | `npm run lint` · `npm run typecheck` | Static checks |
 
-`npm start` answers `/api/health`. There is no sign-in yet, so it refuses every other route.
+There is no real sign-in yet, so `npm start` only answers `/api/health`. To try the API with an invented company, set `DEMO_MODE=true` in `.env`; the routes are listed in [Architecture](docs/architecture.md#api).
 
 ## How it is organized
 
