@@ -26,3 +26,6 @@ export * from "./records.ts";
 export * from "./tenant.ts";
 export { nameKey, searchKey } from "./text.ts";
 export * from "./validity.ts";
+export * from "./customer-document.ts";
+export * from "./image.ts";
+export * from "./number-text.ts";

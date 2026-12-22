@@ -10,6 +10,9 @@ export type DataErrorCode =
   | "price_item_archived"
   /** Only drafts can be edited. */
   | "quote_not_editable"
+  | "too_many_attachments"
+  /** The id already names a file of another quote. */
+  | "attachment_conflict"
   /** The import has rows with errors and skipping them was not requested. */
   | "import_has_errors";
 

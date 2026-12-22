@@ -501,6 +501,35 @@ export async function listQuotes(
   };
 }
 
+export type QuoteSummaryByStatus = Readonly<
+  Record<QuoteStatus, { readonly count: number; readonly totalCents: number }>
+>;
+
+/** How many quotes are in each status and what they add up to, in their current version. */
+export async function summarizeQuotes(tx: TenantTransaction): Promise<QuoteSummaryByStatus> {
+  const rows = parseRows(
+    z.object({ status: z.enum(QUOTE_STATUSES), count: integerColumn, totalCents: integerColumn }),
+    await tx.query(
+      `SELECT q.status, count(*) AS count, sum(v.total_cents) AS "totalCents"
+       FROM quote q
+       JOIN quote_version v ON v.tenant_id = q.tenant_id AND v.quote_id = q.id AND v.version = q.current_version
+       GROUP BY q.status`,
+    ),
+  );
+  const byStatus = new Map(rows.map((row) => [row.status, row]));
+  return Object.fromEntries(
+    QUOTE_STATUSES.map((status) => {
+      const row = byStatus.get(status);
+      return [status, { count: row?.count ?? 0, totalCents: row?.totalCents ?? 0 }];
+    }),
+  ) as QuoteSummaryByStatus;
+}
+
+/** Holds a draft until the transaction ends, so nothing is sent while it changes. */
+export async function lockDraft(tx: TenantTransaction, id: string): Promise<void> {
+  if ((await lockQuote(tx, id)).status !== "draft") throw new DataError("quote_not_editable");
+}
+
 const eventSchema = z.object({
   version: integerColumn,
   type: z.enum(["created", "duplicated", "sent", "viewed", "accepted", "declined", "expired", "revised"]),

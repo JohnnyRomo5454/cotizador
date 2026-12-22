@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import { memoryFileStorage } from "@ai-quotes/adapters";
 import { createApp } from "@ai-quotes/api";
 import { createTenantDatabase, DEMO_TENANT_ID, migrate, openPglite, seedDemo } from "@ai-quotes/db";
 import { readConfig, startServer } from "./server.ts";
@@ -14,6 +15,8 @@ if (config.DEMO_MODE) await seedDemo(tenants, { now: now(), newId });
 
 const app = createApp({
   database: tenants,
+  // Photos and logos are lost on restart until a disk adapter exists.
+  files: memoryFileStorage(),
   now,
   newId,
   randomBytes: (length) => crypto.getRandomValues(new Uint8Array(length)),

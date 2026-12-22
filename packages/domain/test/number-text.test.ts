@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import {
+  centsToText,
+  formatMoney,
+  formatPercent,
+  formatQuantity,
+  parsePercentText,
+  parsePriceText,
+  parseQuantityText,
+  percentToText,
+  quantityToText,
+  sniffImageType,
+} from "../src/index.ts";
+
+describe("typed numbers", () => {
+  it("reads quantities without guessing", () => {
+    expect(parseQuantityText("12")).toBe(12_000);
+    expect(parseQuantityText(" 1.5 ")).toBe(1_500);
+    expect(parseQuantityText("1,5")).toBe(1_500);
+    expect(parseQuantityText("1,200")).toBe(1_200_000);
+    expect(parseQuantityText("1,234.125")).toBe(1_234_125);
+    for (const text of ["", "-1", "1.2345", "1,2,3", "12 ft", "1e3", "9".repeat(20)]) {
+      expect(parseQuantityText(text), text).toBeNull();
+    }
+  });
+
+  it("reads percentages up to 100", () => {
+    expect(parsePercentText("8.875")).toBe(88_750);
+    expect(parsePercentText("8,25 %")).toBe(82_500);
+    expect(parsePercentText("100")).toBe(1_000_000);
+    for (const text of ["", "100.0001", "-5", "1.23456", "abc"]) {
+      expect(parsePercentText(text), text).toBeNull();
+    }
+  });
+
+  it("writes field text that reads back as the same number", () => {
+    for (const cents of [0, 5, 1_250, 123_456_789]) expect(parsePriceText(centsToText(cents))).toBe(cents);
+    for (const amount of [0, 1, 1_500, 120_000, 1_234_567]) {
+      expect(parseQuantityText(quantityToText(amount))).toBe(amount);
+    }
+    for (const ppm of [0, 82_500, 88_750, 1_000_000]) expect(parsePercentText(percentToText(ppm))).toBe(ppm);
+    expect(quantityToText(10_000)).toBe("10");
+  });
+
+  it("formats amounts exactly in both languages", () => {
+    expect(formatMoney(123_456_789, "en")).toBe("$1,234,567.89");
+    expect(formatMoney(123_456_789, "es")).toBe("$1,234,567.89");
+    expect(formatMoney(Number.MAX_SAFE_INTEGER, "en")).toBe("$90,071,992,547,409.91");
+    expect(formatMoney(-5, "en")).toBe("-$0.05");
+    expect(formatQuantity(1_234_500, "en")).toBe("1,234.5");
+    expect(formatPercent(88_750, "en")).toBe("8.875%");
+  });
+});
+
+describe("sniffImageType", () => {
+  it("trusts the bytes and nothing else", () => {
+    expect(sniffImageType(Uint8Array.of(0xff, 0xd8, 0xff, 0xe0))).toBe("image/jpeg");
+    expect(sniffImageType(Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a))).toBe("image/png");
+    expect(sniffImageType(new TextEncoder().encode("RIFF0000WEBPVP8 "))).toBe("image/webp");
+    expect(sniffImageType(new TextEncoder().encode("<svg xmlns='x'/>"))).toBeNull();
+    expect(sniffImageType(new Uint8Array())).toBeNull();
+  });
+});

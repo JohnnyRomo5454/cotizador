@@ -39,6 +39,8 @@ const DATA_ERRORS: Readonly<Record<DataErrorCode, readonly [ErrorStatus, string]
   customer_archived: [409, "This customer is archived. Restore the customer first."],
   price_item_archived: [409, "One of the price list items is archived. Restore it or choose another."],
   quote_not_editable: [409, "This quote was already sent. Create a new version to change it."],
+  too_many_attachments: [422, "This quote already has as many photos as it can hold."],
+  attachment_conflict: [409, "That photo could not be saved. Please try adding it again."],
   import_has_errors: [422, "Some rows have errors. Fix them or choose to skip them."],
 };
 

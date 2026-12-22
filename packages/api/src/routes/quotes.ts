@@ -1,4 +1,13 @@
-import { changeQuote, createQuote, duplicateQuote, getQuote, listHistory, listQuotes, saveDraft } from "@ai-quotes/db";
+import {
+  changeQuote,
+  createQuote,
+  duplicateQuote,
+  getQuote,
+  listHistory,
+  listQuotes,
+  saveDraft,
+  summarizeQuotes,
+} from "@ai-quotes/db";
 import { draftInputSchema, QUOTE_STATUSES } from "@ai-quotes/domain";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -18,6 +27,7 @@ import {
 } from "../context.ts";
 import { can } from "../permissions.ts";
 import { quoteView } from "../views.ts";
+import { attachmentRoutes } from "./attachments.ts";
 
 const versionSchema = z.coerce.number().int().min(1).max(1_000_000);
 const listQuery = z.object({
@@ -46,6 +56,10 @@ export function quoteRoutes(deps: AppDependencies) {
     );
     return c.json({ quote: view(c)(quote) }, 201);
   });
+
+  routes.get("/summary", requires("quotes:read"), async (c) =>
+    c.json({ summary: await inCompany(deps, c, summarizeQuotes) }),
+  );
 
   routes.get("/:id", requires("quotes:read"), async (c) => {
     const id = readParam(c, "id", z.uuid());
@@ -88,6 +102,8 @@ export function quoteRoutes(deps: AppDependencies) {
     );
     return c.json({ quote: view(c)(quote) });
   });
+
+  routes.route("/:id/attachments", attachmentRoutes(deps));
 
   return routes;
 }

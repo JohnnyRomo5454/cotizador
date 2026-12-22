@@ -1,3 +1,4 @@
+import { memoryFileStorage } from "@ai-quotes/adapters";
 import { createApp } from "@ai-quotes/api";
 import {
   createTenantDatabase,
@@ -34,6 +35,7 @@ afterAll(() => database.close());
 function backendOf(demoTenantId: TenantId): Backend {
   const app = createApp({
     database: createTenantDatabase(database),
+    files: memoryFileStorage(),
     now: () => NOW,
     newId,
     randomBytes: (length) => {

@@ -1,3 +1,4 @@
+import { memoryFileStorage } from "@ai-quotes/adapters";
 import {
   changeQuote,
   createTenantDatabase,
@@ -30,11 +31,13 @@ const randomBytes = (length: number) => {
 let owner: Database;
 let database: TenantDatabase;
 let now = START;
+const files = memoryFileStorage();
 const unexpected: unknown[] = [];
 
 function appFor(demoTenantId: TenantId | null, overrides: Partial<Parameters<typeof createApp>[0]> = {}) {
   return createApp({
     database,
+    files,
     now: () => now,
     newId,
     randomBytes,
@@ -55,10 +58,13 @@ async function call(app: App, token: string | null, method: string, path: string
   const response = await app.request(`/api${path}`, {
     method,
     headers: token === null ? {} : { authorization: `Bearer ${token}` },
-    ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }),
+    ...(body === undefined
+      ? {}
+      : { body: typeof body === "string" || body instanceof Uint8Array ? body : JSON.stringify(body) }),
   });
   const text = await response.text();
-  return { status: response.status, body: text === "" ? {} : (JSON.parse(text) as Answer["body"]), text };
+  const isJson = response.headers.get("content-type")?.startsWith("application/json") === true;
+  return { status: response.status, body: isJson ? (JSON.parse(text) as Answer["body"]) : {}, text };
 }
 
 async function signIn(app: App, role: "owner" | "employee"): Promise<string> {
@@ -89,6 +95,7 @@ const firstOf = async (path: string) =>
   ).items[0]?.id ?? "";
 
 const CUSTOMER = { name: "New Customer" };
+const JPEG = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 1, 2, 3);
 const PRICE_ITEM = { name: "New item", unit: "each", unitPriceCents: 100, unitCostCents: 40 };
 
 /** Ids that exist in the demo company. Created once per use so cases do not affect each other. */
@@ -102,6 +109,12 @@ const make = {
     const customerId = (await make.customer()).id;
     const answer = await call(app, tokens.owner, "POST", "/quotes", { customerId, title: "Job" });
     return record.extend({ customerId: z.string() }).parse(answer.body["quote"]);
+  },
+  photo: async () => {
+    const quoteId = (await make.quote()).id;
+    const path = `/quotes/${quoteId}/attachments/${newId()}`;
+    expect((await call(app, tokens.owner, "PUT", path, JPEG)).status).toBe(200);
+    return { quoteId, path };
   },
 };
 const draft = (customerId: string, lines: unknown[] = []) => ({
@@ -185,6 +198,33 @@ const ROUTES: readonly RouteCase[] = [
       return { path: `/quotes/${quote.id}/revise`, body: { version: 1 } };
     },
   },
+  { route: "GET /quotes/summary", ok: 200, employee: 200, foreign: 200, prepare: () => ({ path: "/quotes/summary" }) },
+  {
+    route: "GET /quotes/:id/attachments", ok: 200, employee: 200, foreign: 404,
+    prepare: async () => ({ path: `/quotes/${(await make.photo()).quoteId}/attachments` }),
+  },
+  {
+    route: "PUT /quotes/:id/attachments/:attachmentId", ok: 200, employee: 200, foreign: 404,
+    prepare: async () => ({ path: `/quotes/${(await make.quote()).id}/attachments/${newId()}`, body: JPEG }),
+  },
+  {
+    route: "GET /quotes/:id/attachments/:attachmentId", ok: 200, employee: 200, foreign: 404,
+    prepare: async () => ({ path: (await make.photo()).path }),
+  },
+  {
+    route: "DELETE /quotes/:id/attachments/:attachmentId", ok: 204, employee: 204, foreign: 404,
+    prepare: async () => ({ path: (await make.photo()).path }),
+  },
+  // The other company has no logo of its own, so it sees none. Listed before the upload below.
+  {
+    route: "GET /company/logo", ok: 200, employee: 200, foreign: 404,
+    prepare: async () => {
+      expect((await call(app, tokens.owner, "PUT", "/company/logo", JPEG)).status).toBe(204);
+      return { path: "/company/logo" };
+    },
+  },
+  { route: "PUT /company/logo", ok: 204, employee: 403, foreign: 204, prepare: () => ({ path: "/company/logo", body: JPEG }) },
+  { route: "DELETE /company/logo", ok: 204, employee: 403, foreign: 204, prepare: () => ({ path: "/company/logo" }) },
   { route: "GET /session", ok: 200, employee: 200, foreign: 200, prepare: () => ({ path: "/session" }) },
 ];
 
@@ -409,4 +449,70 @@ it("revises a sent quote once, and answers a repeat as out of date", async () =>
       changeQuote(tx, id, { type: "send", version: 1 }, { userId: null, now: START }),
     ),
   ).rejects.toMatchObject({ reason: "stale_version" });
+});
+
+describe("job photos", () => {
+  const list = async (quoteId: string) =>
+    z
+      .object({ attachments: z.array(z.looseObject({ id: z.string() })) })
+      .parse((await call(app, tokens.owner, "GET", `/quotes/${quoteId}/attachments`)).body).attachments;
+
+  it("adds one photo when the same upload arrives twice, and removes it twice", async () => {
+    const { quoteId, path } = await make.photo();
+    expect((await call(app, tokens.owner, "PUT", path, JPEG)).status).toBe(200);
+    expect(await list(quoteId)).toHaveLength(1);
+    expect((await call(app, tokens.owner, "DELETE", path)).status).toBe(204);
+    expect((await call(app, tokens.owner, "DELETE", path)).status).toBe(204);
+    expect(await list(quoteId)).toHaveLength(0);
+    expect((await call(app, tokens.owner, "GET", path)).status).toBe(404);
+  });
+
+  it("refuses what is not a picture, whatever it calls itself", async () => {
+    const quoteId = (await make.quote()).id;
+    const svg = "<svg xmlns='http://www.w3.org/2000/svg'><script/></svg>";
+    const answer = await call(app, tokens.owner, "PUT", `/quotes/${quoteId}/attachments/${newId()}?name=a.png`, svg);
+    expect(answer).toMatchObject({ status: 422, body: { error: { code: "unsupported_file" } } });
+  });
+
+  it("does not reach a photo through another quote", async () => {
+    const { path } = await make.photo();
+    const otherQuote = (await make.quote()).id;
+    const stolen = `/quotes/${otherQuote}/attachments/${path.split("/").at(-1) ?? ""}`;
+    expect((await call(app, tokens.owner, "GET", stolen)).status).toBe(404);
+    expect((await call(app, tokens.owner, "DELETE", stolen)).status).toBe(404);
+    expect((await call(app, tokens.owner, "PUT", stolen, JPEG)).status).toBe(409);
+  });
+
+  it("stops at twenty and cannot change once the quote is sent", async () => {
+    const { quoteId, path } = await make.photo();
+    for (let count = 1; count < 20; count += 1) {
+      await call(app, tokens.owner, "PUT", `/quotes/${quoteId}/attachments/${newId()}`, JPEG);
+    }
+    const extra = await call(app, tokens.owner, "PUT", `/quotes/${quoteId}/attachments/${newId()}`, JPEG);
+    expect(extra).toMatchObject({ status: 422, body: { error: { code: "too_many_attachments" } } });
+    await database.withTenant(DEMO_TENANT_ID, (tx) =>
+      tx.query("UPDATE quote SET status = 'sent' WHERE id = $1", [quoteId]),
+    );
+    expect(await call(app, tokens.owner, "DELETE", path)).toMatchObject({
+      status: 409,
+      body: { error: { code: "quote_not_editable" } },
+    });
+  });
+});
+
+it("adds up quotes by status for the home screen", async () => {
+  const answer = await call(appFor(OTHER_COMPANY), tokens.foreign, "GET", "/quotes/summary");
+  const summary = z
+    .record(z.string(), z.object({ count: z.number(), totalCents: z.number() }))
+    .parse(answer.body["summary"]);
+  const listed = z
+    .object({ total: z.number(), items: z.array(z.object({ status: z.string(), totalCents: z.number() })) })
+    .parse((await call(appFor(OTHER_COMPANY), tokens.foreign, "GET", "/quotes?limit=100")).body);
+  for (const [status, figures] of Object.entries(summary)) {
+    const matching = listed.items.filter((quote) => quote.status === status);
+    expect(figures).toEqual({
+      count: matching.length,
+      totalCents: matching.reduce((sum, quote) => sum + quote.totalCents, 0),
+    });
+  }
 });

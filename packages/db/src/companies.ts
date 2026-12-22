@@ -20,11 +20,13 @@ const companySchema = z.object({
   taxes: z.array(taxSchema),
   deposit: adjustmentSchema.nullable(),
   revision: integerColumn,
+  /** Content type of the logo, or `null` without one. */
+  logoType: z.string().nullable(),
 });
 export type Company = z.infer<typeof companySchema>;
 
 const COMPANY_COLUMNS = `name, locale, time_zone AS "timeZone", validity_days AS "validityDays",
-  taxes, deposit, revision`;
+  taxes, deposit, revision, logo_type AS "logoType"`;
 
 function companyValues(input: CompanyInput): unknown[] {
   return [
@@ -65,6 +67,11 @@ export async function updateCompany(
   );
   if (rows.length === 0) throw new DataError("changed_by_someone_else");
   return parseRow(companySchema, rows);
+}
+
+/** Kept apart from the settings, so changing the logo never conflicts with editing them. */
+export async function setLogoType(tx: TenantTransaction, logoType: string | null): Promise<void> {
+  await tx.query("UPDATE company SET logo_type = $1", [logoType]);
 }
 
 const userSchema = z.object({ id: z.uuid(), name: z.string(), role: roleSchema });

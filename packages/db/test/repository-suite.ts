@@ -87,7 +87,7 @@ export function repositorySuite(engine: string, openDatabase: () => Promise<Data
       it("saves settings and refuses a save based on old ones", async () => {
         const company = await setUpCompany(db);
         const next = { ...COMPANY, name: "Renamed", deposit: { kind: "fixed", amountCents: 5 } } as const;
-        expect(await company.run((tx) => updateCompany(tx, 1, next))).toEqual({ ...next, revision: 2 });
+        expect(await company.run((tx) => updateCompany(tx, 1, next))).toEqual({ ...next, revision: 2, logoType: null });
         await expect(company.run((tx) => updateCompany(tx, 1, COMPANY))).rejects.toMatchObject({
           code: "changed_by_someone_else",
         });

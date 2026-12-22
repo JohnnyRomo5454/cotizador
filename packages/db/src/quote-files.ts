@@ -35,6 +35,12 @@ export async function addAttachment(tx: TenantTransaction, file: Attachment): Pr
   );
 }
 
+/** `null` when the company has no attachment with that id. */
+export async function findAttachment(tx: TenantTransaction, id: string): Promise<Attachment | null> {
+  const rows = await tx.query(`SELECT ${ATTACHMENT_COLUMNS} FROM attachment WHERE id = $1`, [id]);
+  return parseRows(attachmentSchema, rows)[0] ?? null;
+}
+
 export async function listAttachments(tx: TenantTransaction, quoteId: string): Promise<Attachment[]> {
   return parseRows(
     attachmentSchema,

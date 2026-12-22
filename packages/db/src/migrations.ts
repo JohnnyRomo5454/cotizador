@@ -266,6 +266,11 @@ const migrations: readonly Migration[] = [
       ${isolation}
     `,
   },
+  {
+    // The logo's bytes live in file storage. This says whether there is one, and of which type.
+    id: "0002_company_logo",
+    sql: "ALTER TABLE company ADD COLUMN logo_type text;",
+  },
 ];
 
 const appliedRowsSchema = z.array(z.object({ id: z.string() }));

@@ -1,5 +1,6 @@
+import type { FileStorage } from "@ai-quotes/adapters";
 import { findSessionUser, type Actor, type TenantDatabase, type TenantTransaction, type User } from "@ai-quotes/db";
-import type { TenantId } from "@ai-quotes/domain";
+import { sniffImageType, type TenantId } from "@ai-quotes/domain";
 import type { Context, MiddlewareHandler } from "hono";
 import { z } from "zod";
 import { ApiError, invalidInput } from "./errors.ts";
@@ -8,6 +9,7 @@ import { hashToken, tenantOfToken, type RandomBytes } from "./tokens.ts";
 
 export interface AppDependencies {
   readonly database: TenantDatabase;
+  readonly files: FileStorage;
   readonly now: () => Date;
   readonly newId: () => string;
   readonly randomBytes: RandomBytes;
@@ -31,6 +33,8 @@ export type AppContext = Context<AppEnv>;
 const KIBIBYTE = 1024;
 export const BODY_LIMIT = 1024 * KIBIBYTE;
 export const IMPORT_BODY_LIMIT = 4 * BODY_LIMIT;
+export const PHOTO_BODY_LIMIT = 4 * BODY_LIMIT;
+export const LOGO_BODY_LIMIT = BODY_LIMIT;
 
 export function signedIn(deps: AppDependencies): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
@@ -72,30 +76,53 @@ export function actorOf(deps: AppDependencies, c: AppContext): Actor {
 }
 
 /** Reads the body without ever holding more than the limit when it arrives as a stream. */
-async function readText(request: Request, limit: number): Promise<string> {
+export async function readBytes(request: Request, limit: number): Promise<Uint8Array> {
   const tooLarge = new ApiError(413, "too_large", "That is too large to process.");
   if (Number(request.headers.get("content-length") ?? 0) > limit) throw tooLarge;
   // Some browsers do not expose the body of a request as a stream.
   const stream = request.body as ReadableStream<Uint8Array> | null | undefined;
   if (!stream) {
-    const bytes = await request.arrayBuffer();
+    const bytes = new Uint8Array(await request.arrayBuffer());
     if (bytes.byteLength > limit) throw tooLarge;
-    return new TextDecoder().decode(bytes);
+    return bytes;
   }
   const reader = stream.getReader();
-  const decoder = new TextDecoder();
-  let text = "";
+  const chunks: Uint8Array[] = [];
   let size = 0;
   for (;;) {
     const { done, value } = await reader.read();
-    if (done) return text + decoder.decode();
+    if (done) break;
     size += value.byteLength;
     if (size > limit) {
       await reader.cancel();
       throw tooLarge;
     }
-    text += decoder.decode(value, { stream: true });
+    chunks.push(value);
   }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
+/** Reads a picture, judged by its bytes and not by the type the caller claims. */
+export async function readImage(c: AppContext, limit: number) {
+  const bytes = await readBytes(c.req.raw, limit);
+  const type = sniffImageType(bytes);
+  if (type === null) {
+    throw new ApiError(422, "unsupported_file", "Choose a JPEG, PNG or WebP picture.");
+  }
+  return { bytes, type };
+}
+
+/** Sends stored bytes that a browser will only ever treat as the picture they are. */
+export function imageResponse(bytes: Uint8Array, type: string): Response {
+  return new Response(bytes.slice(), {
+    headers: { "content-type": type, "x-content-type-options": "nosniff" },
+  });
 }
 
 export async function readBody<T extends z.ZodType>(
@@ -103,7 +130,7 @@ export async function readBody<T extends z.ZodType>(
   schema: T,
   limit = BODY_LIMIT,
 ): Promise<z.infer<T>> {
-  const text = await readText(c.req.raw, limit);
+  const text = new TextDecoder().decode(await readBytes(c.req.raw, limit));
   let json: unknown;
   try {
     json = JSON.parse(text);

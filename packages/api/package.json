@@ -10,8 +10,9 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@ai-quotes/domain": "*",
+    "@ai-quotes/adapters": "*",
     "@ai-quotes/db": "*",
+    "@ai-quotes/domain": "*",
     "hono": "^5.0.5",
     "zod": "^4.6.7"
   }
