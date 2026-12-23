@@ -1,4 +1,4 @@
-import { measureQuantity, searchKey, type Measure, type QuantityCheck, type Unit } from "@ai-quotes/domain";
+import { measureQuantity, quantityToText, searchKey, type Measure, type QuantityCheck, type Unit } from "@ai-quotes/domain";
 import { z } from "zod";
 import { plainText, statedNumbers, type NumberTag, type StatedNumber } from "./measures-in-text.ts";
 import { ModelError, rawLineSchema, type DraftRequest, type RawLine } from "./model.ts";
@@ -57,6 +57,8 @@ function supportOf(value: number, numbers: readonly StatedNumber[], clear: reado
 interface Quantity {
   readonly quantityThousandths: number;
   readonly quantityCheck: QuantityCheck | null;
+  /** How it was worked out, when it was. */
+  readonly sum?: string;
 }
 const MISSING: Quantity = { quantityThousandths: 0, quantityCheck: "missing" };
 
@@ -148,8 +150,23 @@ class Checker {
     if (quantity === null) return MISSING;
     // "12 x 15" is feet for whoever prices by the foot, unless meters are around.
     const assumed = support.includes("unclear") && (unit === "sq_m" || this.usesMeters);
-    return { quantityThousandths: quantity, quantityCheck: assumed ? "not_stated" : null };
+    return {
+      quantityThousandths: quantity,
+      quantityCheck: assumed ? "not_stated" : null,
+      ...(measure.kind === "amount" ? {} : { sum: sumText(measure, count) }),
+    };
   }
+}
+
+/** `2 × (12 + 15) × 8`, so that the contractor can check a quantity at a glance. */
+function sumText(measure: Exclude<Measure, { kind: "amount" }>, count: number): string {
+  const length = quantityToText(measure.length);
+  const width = quantityToText(measure.width);
+  const once =
+    measure.kind === "area"
+      ? `${length} × ${width}`
+      : `2 × (${length} + ${width})${measure.kind === "walls" ? ` × ${quantityToText(measure.height)}` : ""}`;
+  return count === 1_000 ? once : `${quantityToText(count)} × ${measure.kind === "area" ? once : `[${once}]`}`;
 }
 
 function checkLine(raw: RawLine, checker: Checker, items: PreparedRequest["items"]): ProposedLine | null {
@@ -160,13 +177,10 @@ function checkLine(raw: RawLine, checker: Checker, items: PreparedRequest["items
   if (description === null) return null;
   const unit = item?.unit ?? raw.unit;
   const reason = mentionsMoney(raw.reason) ? null : modelLine(raw.reason, MAX_REASON);
-  return {
-    item,
-    description,
-    unit,
-    ...checker.quantity(raw, unit, evidence),
-    reason: reason ?? modelLine(evidence ?? "", MAX_REASON) ?? description.slice(0, MAX_REASON),
-  };
+  const { sum, ...quantity } = checker.quantity(raw, unit, evidence);
+  const why = reason ?? modelLine(evidence ?? "", MAX_REASON) ?? description.slice(0, MAX_REASON);
+  const ending = sum === undefined ? "" : ` ${sum} = ${quantityToText(quantity.quantityThousandths)}`;
+  return { item, description, unit, ...quantity, reason: `${why.slice(0, MAX_REASON - ending.length)}${ending}` };
 }
 
 /**

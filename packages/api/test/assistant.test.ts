@@ -99,6 +99,9 @@ const line = (changes: object = {}) => ({
   count: null, evidence: "Replace the toilet", reason: "Asked for.", ...changes,
 });
 const JOB = "Replace the toilet.";
+/** The lines of a draft as the editor saves them: costs are not sent back. */
+const toSave = (lines: unknown) =>
+  z.array(z.looseObject({})).parse(lines).map(({ unitCostCents: _cost, ...rest }) => rest);
 const find = (name: string) => items.find((item) => item.name === name) ?? items[0];
 const refOf = (request: DraftRequest, name: string) => request.catalog.find((entry) => entry.name === name)?.ref ?? "none";
 
@@ -149,6 +152,17 @@ describe("a draft by the assistant", () => {
     expect(sent).not.toContain(DEMO_TENANT_ID);
   });
 
+  it("shows the cost of each line to the owner and never to an employee", async () => {
+    const cost = find("Install toilet")?.unitCostCents;
+    const asOwner = await open(demoModel);
+    const mine = await asOwner.draft((await asOwner.newQuote()).id, JOB);
+    expect(mine.body).toMatchObject({ lines: [{ unitCostCents: cost }] });
+    const asEmployee = await open(demoModel, { role: "employee" });
+    const theirs = await asEmployee.draft((await asEmployee.newQuote()).id, JOB);
+    expect(theirs).toMatchObject({ status: 200, body: { lines: [{ unitPriceCents: 38_000 }] } });
+    expect(JSON.stringify(theirs.body)).not.toMatch(/cost/i);
+  });
+
   it("leaves the quote as it was until the contractor saves it", async () => {
     const { newQuote, draft, send } = await open(demoModel);
     const quote = await newQuote();
@@ -169,7 +183,7 @@ describe("a draft by the assistant", () => {
 
     const saved = await send("PUT", `/quotes/${quote.id}/draft`, {
       revision: 1,
-      draft: { customerId: quote.customerId, title: "Job", notes: "", privateNotes: "", validityDays: 30, discount: null, taxes: [], deposit: null, lines },
+      draft: { customerId: quote.customerId, title: "Job", notes: "", privateNotes: "", validityDays: 30, discount: null, taxes: [], deposit: null, lines: toSave(lines) },
     });
     expect(saved).toMatchObject({ status: 200, body: { quote: { totals: { issues: [{ code: "line_without_price" }] } } } });
     const sending = database.withTenant(DEMO_TENANT_ID, (tx) =>
@@ -185,7 +199,7 @@ describe("a draft by the assistant", () => {
     expect(proposal.body).toMatchObject({ lines: [{ unitPriceCents: 240, quantityThousandths: 0, quantityCheck: "missing" }] });
     const saved = await send("PUT", `/quotes/${quote.id}/draft`, {
       revision: 1,
-      draft: { customerId: quote.customerId, title: "Job", notes: "", privateNotes: "", validityDays: 30, discount: null, taxes: [], deposit: null, lines: proposal.body["lines"] },
+      draft: { customerId: quote.customerId, title: "Job", notes: "", privateNotes: "", validityDays: 30, discount: null, taxes: [], deposit: null, lines: toSave(proposal.body["lines"]) },
     });
     expect(saved.body).toMatchObject({ quote: { totals: { issues: [{ code: "quantity_to_confirm" }] } } });
     await expect(

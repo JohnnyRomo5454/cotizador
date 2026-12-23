@@ -37,7 +37,7 @@ export const SAMPLE_JOBS: readonly SampleJob[] = [
     id: "terraza",
     locale: "es",
     title: "Terraza y cerca",
-    job: "Construir una terraza de 6 x 4 metros. Instalar 80 pies de cerca y 40 pies de canaleta. También hay que instalar un toldo.",
+    job: "Construir una terraza de 6 x 4 metros. Instalar 80 pies de cerca y 40 pies de canaleta. Instalar un toldo.",
   },
   {
     id: "oficina",

@@ -1,4 +1,4 @@
-import type { ErrorBody } from "@ai-quotes/api";
+import type { AssistantStatus, AssistantUsage, ErrorBody, ProposedDraft } from "@ai-quotes/api";
 import type {
   Company,
   Customer,
@@ -11,7 +11,7 @@ import type {
   QuoteSummaryByStatus,
   User,
 } from "@ai-quotes/db";
-import type { CompanyInput, CustomerInput, DraftInput, PriceItemInput, QuoteStatus, Role } from "@ai-quotes/domain";
+import type { CompanyInput, CustomerInput, DraftInput, Locale, PriceItemInput, QuoteStatus, Role } from "@ai-quotes/domain";
 import { ORIGIN, type Send } from "./backend.ts";
 
 /** How a value looks after travelling as JSON. */
@@ -147,6 +147,11 @@ export function createApi(send: Send, token: () => string | null, onSignedOut: (
       (await json<{ quote: QuoteView }>("POST", `/quotes/${id}/duplicate`)).quote,
     reviseQuote: async (id: string, version: number) =>
       (await json<{ quote: QuoteView }>("POST", `/quotes/${id}/revise`, { version })).quote,
+
+    assistant: async () => (await get<{ assistant: AssistantStatus }>("/assistant")).assistant,
+    assistantUsage: () => get<Wire<AssistantUsage>>("/assistant/usage"),
+    draftWithAssistant: (quoteId: string, request: { requestId: string; job: string; locale: Locale }) =>
+      json<ProposedDraft>("POST", `/quotes/${quoteId}/assistant-draft`, request),
 
     photos: async (quoteId: string) =>
       (await get<{ attachments: AttachmentView[] }>(`/quotes/${quoteId}/attachments`)).attachments,

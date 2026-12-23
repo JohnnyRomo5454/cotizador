@@ -2,7 +2,7 @@ import type { PriceItem, Quote } from "@ai-quotes/db";
 
 type WithoutCost<T> = Omit<T, "unitCostCents"> & { unitCostCents?: number | null };
 
-function withoutCost<T extends { readonly unitCostCents: number | null }>(record: T): WithoutCost<T> {
+export function withoutCost<T extends { readonly unitCostCents: number | null }>(record: T): WithoutCost<T> {
   const { unitCostCents: _hidden, ...visible } = record;
   return visible;
 }

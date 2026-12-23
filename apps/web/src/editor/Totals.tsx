@@ -25,7 +25,8 @@ export function Totals({ live, lines, taxes }: Props) {
     if (issue.code === "discount_exceeds_subtotal") return t.editor.issueDiscount;
     const index = lines.findIndex((line) => line.id === issue.lineId);
     const name = lines[index]?.description.trim() ?? "";
-    return t.editor.issueNoPrice(name === "" ? t.editor.lineNumber(index + 1) : name);
+    const shown = name === "" ? t.editor.lineNumber(index + 1) : name;
+    return issue.code === "line_without_price" ? t.editor.issueNoPrice(shown) : t.editor.issueQuantity(shown);
   };
   return (
     <>
@@ -77,7 +78,7 @@ export function Totals({ live, lines, taxes }: Props) {
           </p>
           <ul>
             {totals.issues.slice(0, MAX_SHOWN_ISSUES).map((issue) => (
-              <li key={issue.code === "line_without_price" ? issue.lineId : issue.code}>{issueText(issue)}</li>
+              <li key={`${issue.code} ${"lineId" in issue ? issue.lineId : ""}`}>{issueText(issue)}</li>
             ))}
             {totals.issues.length > MAX_SHOWN_ISSUES && (
               <li>{t.editor.moreIssues(totals.issues.length - MAX_SHOWN_ISSUES)}</li>

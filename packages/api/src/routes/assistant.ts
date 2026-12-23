@@ -16,6 +16,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { inCompany, readBody, readParam, requires, type AppContext, type AppDependencies, type AppEnv } from "../context.ts";
 import { ApiError } from "../errors.ts";
+import { can } from "../permissions.ts";
+import { withoutCost } from "../views.ts";
 
 /** The newest ones. More would make each draft slower and more expensive. */
 const MAX_PHOTOS_READ = 5;
@@ -51,7 +53,11 @@ type StoredDraft = z.infer<typeof storedDraftSchema>;
 
 /** A proposal for the contractor to review. Nothing is written in the quote until it is saved. */
 export interface ProposedDraft {
-  readonly lines: readonly (StoredDraft["lines"][number] & { readonly unitPriceCents: number | null })[];
+  readonly lines: readonly (StoredDraft["lines"][number] & {
+    readonly unitPriceCents: number | null;
+    /** Only for those who may see costs. */
+    readonly unitCostCents?: number | null;
+  })[];
   readonly questions: readonly string[];
 }
 
@@ -60,13 +66,19 @@ const unavailable = () =>
 const failed = () =>
   new ApiError(502, "ai_failed", "The assistant could not prepare a draft. Try again or write the quote by hand.");
 
-function withListPrices(draft: StoredDraft, items: readonly PriceItem[]): ProposedDraft {
+function withListPrices(draft: StoredDraft, items: readonly PriceItem[], showCosts: boolean): ProposedDraft {
   const byId = new Map(items.map((item) => [item.id, item]));
   return {
     questions: draft.questions,
     lines: draft.lines.map((line) => {
       const item = line.priceItemId === null ? undefined : byId.get(line.priceItemId);
-      return { ...line, priceItemId: item?.id ?? null, unitPriceCents: item?.unitPriceCents ?? null };
+      const priced = {
+        ...line,
+        priceItemId: item?.id ?? null,
+        unitPriceCents: item?.unitPriceCents ?? null,
+        unitCostCents: item?.unitCostCents ?? null,
+      };
+      return showCosts ? priced : withoutCost(priced);
     }),
   };
 }
@@ -106,6 +118,7 @@ async function readPhotos(deps: AppDependencies, attachments: readonly Attachmen
 export async function draftWithAssistant(deps: AppDependencies, c: AppContext): Promise<ProposedDraft> {
   const quoteId = readParam(c, "id", z.uuid());
   const { requestId, job, locale } = await readBody(c, draftBody);
+  const showCosts = can(c.get("session").user.role, "costs:read");
   if (deps.assistant === null) throw unavailable();
   const { model, limits } = deps.assistant;
 
@@ -132,7 +145,7 @@ export async function draftWithAssistant(deps: AppDependencies, c: AppContext): 
       limits,
     ),
   );
-  if (earlier !== null) return withListPrices(repeated(earlier, deps.now()), items);
+  if (earlier !== null) return withListPrices(repeated(earlier, deps.now()), items, showCosts);
 
   try {
     const { proposal, usage } = await proposeDraft(model, prepared, AbortSignal.timeout(DEADLINE_MS));
@@ -140,7 +153,7 @@ export async function draftWithAssistant(deps: AppDependencies, c: AppContext): 
     await inCompany(deps, c, (tx) =>
       finishAiCall(tx, requestId, { status: "succeeded", ...usage, result, now: deps.now() }),
     );
-    return withListPrices(result, items);
+    return withListPrices(result, items, showCosts);
   } catch (error) {
     const usage = error instanceof ModelError ? error.usage : null;
     await inCompany(deps, c, (tx) =>

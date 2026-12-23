@@ -1,4 +1,4 @@
-import { formatMoney, unitSchema, type Unit } from "@ai-quotes/domain";
+import { formatMoney, parseQuantityText, unitSchema, type Unit } from "@ai-quotes/domain";
 import { memo, useEffect, useRef } from "react";
 import { useApp } from "../context.ts";
 import { SelectField, TextField } from "../ui/components.tsx";
@@ -52,7 +52,8 @@ export const LineRow = memo(function LineRow(props: Props) {
           data-field="quantity"
           error={props.quantityError}
           onValue={(value) => {
-            onChange(line.id, { quantity: value });
+            // Whoever writes a quantity has looked at it.
+            onChange(line.id, { quantity: value, quantityCheck: null });
           }}
         />
         <SelectField
@@ -90,6 +91,26 @@ export const LineRow = memo(function LineRow(props: Props) {
             {t.common.remove}
           </button>
         </div>
+        {line.quantityCheck !== null && (
+          <div className="line-check">
+            <p>
+              <strong>{t.editor.toConfirm}: </strong>
+              {t.editor.quantityChecks[line.quantityCheck]}
+            </p>
+            {(parseQuantityText(line.quantity) ?? 0) > 0 && (
+              <button
+                type="button"
+                aria-label={t.editor.quantityIsRightFor(name)}
+                onClick={() => {
+                  onChange(line.id, { quantityCheck: null });
+                }}
+              >
+                {t.editor.quantityIsRight}
+              </button>
+            )}
+          </div>
+        )}
+        {line.reason !== null && <p className="line-reason hint">{t.editor.reason(line.reason)}</p>}
       </div>
     </li>
   );

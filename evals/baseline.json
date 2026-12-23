@@ -1,8 +1,8 @@
 {
-  "cases": 53,
-  "perfect": 51,
-  "expectedLines": 82,
-  "rightLines": 80,
+  "cases": 61,
+  "perfect": 59,
+  "expectedLines": 117,
+  "rightLines": 115,
   "extraLines": 2,
   "guessedQuantities": 0,
   "wrongQuantities": 0,

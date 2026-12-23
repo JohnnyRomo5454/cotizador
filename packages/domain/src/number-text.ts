@@ -67,6 +67,13 @@ export function formatMoney(cents: number, locale: FormatLocale): string {
   );
 }
 
+/** Small costs, in millionths of a dollar, such as one use of the assistant. */
+export function formatMicros(micros: number, locale: FormatLocale): string {
+  return new Intl.NumberFormat(INTL_LOCALE[locale], {
+    style: "currency", currency: "USD", maximumFractionDigits: 4,
+  }).format(decimalText(micros, 6));
+}
+
 export function formatQuantity(thousandths: number, locale: FormatLocale): string {
   return new Intl.NumberFormat(INTL_LOCALE[locale], { maximumFractionDigits: 3 }).format(
     decimalText(thousandths, 3),

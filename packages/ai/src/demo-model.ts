@@ -109,7 +109,7 @@ function readRoom(plain: string): Room | null {
 
 /** Between two pieces of work, but not inside "1,200", "two and a half" or "the ceiling, 150 sq ft". */
 const BETWEEN_WORK =
-  /,(?!\d{3}\b)(?!\s*(?:(?:about|around|unos|como)\s+)?\d[\d.,]*\s*(?:sq|square|linear|lf|ft|feet|pies|hours?|horas?|m2|metros)\b)|\s+(?:and|y|e|then|luego|plus)\s+(?!(?:a half|medi[ao])\b)|[.;:!?](?!\d)/iu;
+  /,(?!\d{3}\b)(?!\s*(?:(?:about|around|unos|como)\s+)?\d[\d.,]*\s*(?:(?:x|by|por)\s*\d|(?:sq|square|linear|lf|ft|feet|pies|hours?|horas?|m2|metros)\b))|\s+(?:and|y|e|then|luego|plus)\s+(?!(?:a half|medi[ao])\b)|[.;:!?](?!\d)/iu;
 
 /** Sentences, then the separate pieces of work in each one. */
 function splitWork(job: string): { readonly sentence: string; readonly clauses: readonly string[] }[] {
@@ -129,6 +129,15 @@ const TAG_OF: Readonly<Partial<Record<Unit, NumberTag>>> = {
   hour: "hour", sq_ft: "square_foot", sq_m: "square_meter", linear_ft: "foot", each: "none",
 };
 
+/** The floor of the room says nothing about how much tile goes in the shower. */
+const ROOM_FLOOR = new Set(["floor", "vinyl", "laminate", "hardwood", "carpet", "subfloor", "ceiling"]);
+const NOT_THE_ROOM = new Set(["shower", "backsplash", "countertop", "deck", "exterior", "cabinet"]);
+
+function coversRoom(item: Ideas): boolean {
+  const things = [...item.things];
+  return !things.some((thing) => NOT_THE_ROOM.has(thing)) && (item.things.has("wall") || things.some((thing) => ROOM_FLOOR.has(thing)));
+}
+
 function measureFor(item: Ideas, unit: Unit, plain: string, room: Room | null): Measured {
   if (unit === "lump_sum") return { ...NO_MEASURE, unit, measure: "amount", amount: 1 };
   const isSide = ROOM.test(plain);
@@ -146,6 +155,8 @@ function measureFor(item: Ideas, unit: Unit, plain: string, room: Room | null): 
     const isAround = item.things.has("baseboard") || item.things.has("crown") || item.things.has("trim");
     return isAround && room.unit === "sq_ft" ? { ...sides, unit, measure: "perimeter" } : { ...NO_MEASURE, unit };
   }
+  // Measures said for the room are not those of whatever else is done in it.
+  if (!isSide && !coversRoom(item)) return { ...NO_MEASURE, unit };
   if (item.things.has("wall")) return { ...sides, unit: room.unit, measure: "walls", height: room.height };
   return { ...sides, unit: room.unit, measure: "area" };
 }
@@ -156,7 +167,7 @@ function propose({ job, locale, catalog }: DraftRequest): RawProposal {
   const lines: RawLine[] = [];
   const questions: string[] = [];
   const add = (clause: string, entry: CatalogEntry | null, measured: Measured) => {
-    const words = clause.length > 200 ? clause.slice(0, 200) : clause;
+    const words = clause.slice(0, 200);
     lines.push({ item: entry?.ref ?? null, description: entry?.name ?? clause, ...measured, evidence: clause, reason: t.asked(words) });
   };
 

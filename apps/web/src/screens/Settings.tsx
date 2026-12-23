@@ -1,5 +1,5 @@
 import type { Company } from "@ai-quotes/db";
-import { companyInputSchema, localeSchema, percentToText } from "@ai-quotes/domain";
+import { companyInputSchema, formatMicros, localeSchema, percentToText } from "@ai-quotes/domain";
 import { useState, type SyntheticEvent } from "react";
 import { useApp } from "../context.ts";
 import { AdjustmentFields, TaxFields } from "../editor/Adjustments.tsx";
@@ -29,6 +29,7 @@ export function Settings() {
             <>
               <CompanyForm company={data} onSaved={company.reload} />
               <Logo company={data} onChanged={company.reload} />
+              <AssistantUsage />
             </>
           )}
         </Loaded>
@@ -168,6 +169,63 @@ function CompanyForm({ company, onSaved }: { company: Company; onSaved: () => vo
         </button>
       </div>
     </form>
+  );
+}
+
+/** What the assistant was used for and what it cost, for whoever pays for it. */
+function AssistantUsage() {
+  const { api, t, locale } = useApp();
+  const resource = useResource("assistant usage", async () => {
+    const [status, usage] = await Promise.all([api.assistant(), api.assistantUsage()]);
+    return { status, usage };
+  });
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  return (
+    <section className="card">
+      <h2>{t.settings.assistant}</h2>
+      <Loaded resource={resource}>
+        {({ status, usage: { limits, used, calls } }) => (
+          <>
+            {status === null && <p>{t.settings.assistantOff}</p>}
+            {status?.kind === "demo" && <p>{t.settings.assistantDemo}</p>}
+            {limits !== null && (
+              <dl className="sums">
+                <div>
+                  <dt>{t.settings.callsToday}</dt>
+                  <dd>{t.settings.ofLimit(String(used.callsToday), String(limits.callsPerDay))}</dd>
+                </div>
+                {status?.kind === "live" && (
+                  <div>
+                    <dt>{t.settings.spentThisMonth}</dt>
+                    <dd>
+                      {t.settings.ofLimit(formatMicros(used.microsThisMonth, locale), formatMicros(limits.microsPerMonth, locale))}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            )}
+            <h3>{t.settings.recentCalls}</h3>
+            {calls.length === 0 ? (
+              <p className="hint">{t.settings.noCalls}</p>
+            ) : (
+              <ul className="calls">
+                {calls.map((call) => (
+                  <li key={call.id}>
+                    <span>
+                      {t.settings.call(call.quoteNumber)} · {t.settings.callStatus[call.status]}
+                      {call.costMicros > 0 && ` · ${formatMicros(call.costMicros, locale)}`}
+                    </span>
+                    <span className="hint">
+                      {call.userName}, {date.format(new Date(call.startedAt))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </Loaded>
+    </section>
   );
 }
 

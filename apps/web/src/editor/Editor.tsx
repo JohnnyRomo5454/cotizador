@@ -1,5 +1,6 @@
 import { centsToText, customerDocument, formatMoney, type CustomerDocument } from "@ai-quotes/domain";
-import { useCallback, useEffect, useState } from "react";
+import type { ProposedDraft } from "@ai-quotes/api";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { codeOf, type PriceItemView } from "../api.ts";
 import { useApp } from "../context.ts";
 import { readStored, writeStored } from "../preferences.ts";
@@ -11,8 +12,10 @@ import { QuoteDocument } from "../ui/QuoteDocument.tsx";
 import { AddItem } from "./AddItem.tsx";
 import { AdjustmentFields, TaxFields } from "./Adjustments.tsx";
 import { formFromQuote, liveTotals, readableContent, readForm, type LineForm, type QuoteForm } from "./form.ts";
+import { Assistant } from "./Assistant.tsx";
 import { LineRow } from "./LineRow.tsx";
 import { Photos } from "./Photos.tsx";
+import { NOTHING_PLACED, placeDraft, undoDraft } from "./proposal.ts";
 import { backupSchema, decideStart, DraftSaver, type SaveStatus } from "./saver.ts";
 import { Totals } from "./Totals.tsx";
 
@@ -147,6 +150,26 @@ function Draft({ data, initial, saved, onReload }: DraftProps) {
     setForm((current) => ({ ...current, lines: [...current.lines, { ...line, id }] }));
     setFocus({ id, field });
   };
+  // A draft arrives seconds after it was asked for, so it is added to the lines there are by then.
+  const latestLines = useRef(form.lines);
+  useEffect(() => {
+    latestLines.current = form.lines;
+  }, [form.lines]);
+  const placed = useRef(NOTHING_PLACED);
+  const acceptDraft = (proposal: ProposedDraft) => {
+    const next = placeDraft(latestLines.current, proposal, placed.current, MAX_LINES);
+    placed.current = next.placed;
+    change({ lines: next.lines });
+    const { added } = next.placed;
+    return {
+      added: added.length,
+      toReview: added.filter((line) => line.price === "" || line.quantityCheck !== null).length,
+    };
+  };
+  const removeDraft = () => {
+    change({ lines: undoDraft(latestLines.current, placed.current) });
+    placed.current = NOTHING_PLACED;
+  };
   const addItem = (item: PriceItemView) => {
     addLine(
       {
@@ -156,6 +179,8 @@ function Draft({ data, initial, saved, onReload }: DraftProps) {
         quantity: "1",
         price: centsToText(item.unitPriceCents),
         costCents: item.unitCostCents ?? null,
+        reason: null,
+        quantityCheck: null,
       },
       "quantity",
     );
@@ -237,6 +262,8 @@ function Draft({ data, initial, saved, onReload }: DraftProps) {
             />
           </section>
 
+          <Assistant quoteId={quote.id} hasLines={form.lines.length > 0} onDraft={acceptDraft} onUndo={removeDraft} />
+
           <section className="card">
             <h2>{t.editor.items}</h2>
             {form.lines.length === 0 ? (
@@ -264,7 +291,16 @@ function Draft({ data, initial, saved, onReload }: DraftProps) {
               onAdd={addItem}
               onCustom={() => {
                 addLine(
-                  { priceItemId: null, description: "", unit: "each", quantity: "1", price: "", costCents: null },
+                  {
+                    priceItemId: null,
+                    description: "",
+                    unit: "each",
+                    quantity: "1",
+                    price: "",
+                    costCents: null,
+                    reason: null,
+                    quantityCheck: null,
+                  },
                   "description",
                 );
               }}

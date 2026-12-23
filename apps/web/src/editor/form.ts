@@ -7,6 +7,7 @@ import {
   parsePercentText,
   parsePriceText,
   parseQuantityText,
+  quantityCheckSchema,
   percentToText,
   quantityToText,
   unitSchema,
@@ -34,6 +35,9 @@ const lineFormSchema = z.object({
   price: z.string(),
   /** From the price list, for the owner's margin. Never sent back. */
   costCents: z.number().nullable(),
+  /** Why the assistant proposed it. Older text kept on a device has neither of these. */
+  reason: z.string().nullable().default(null),
+  quantityCheck: quantityCheckSchema.nullable().default(null),
 });
 export type LineForm = z.infer<typeof lineFormSchema>;
 
@@ -78,6 +82,8 @@ export function formFromQuote(quote: QuoteView): QuoteForm {
       quantity: quantityToText(line.quantityThousandths),
       price: line.unitPriceCents === null ? "" : centsToText(line.unitPriceCents),
       costCents: line.unitCostCents ?? null,
+      reason: line.reason,
+      quantityCheck: line.quantityCheck,
     })),
     discount: adjustmentForm(quote.discount),
     deposit: adjustmentForm(quote.deposit),
@@ -120,6 +126,8 @@ export function readForm(form: QuoteForm): ReadForm {
       unit: line.unit,
       quantityThousandths: quantityThousandths ?? 0,
       unitPriceCents,
+      reason: line.reason,
+      quantityCheck: line.quantityCheck,
     };
   });
   const discount = readAdjustment(form.discount);
@@ -183,6 +191,7 @@ export function readableContent(form: QuoteForm): QuoteInput {
         quantityThousandths,
         unitPriceCents: line.price.trim() === "" ? null : parsePriceText(line.price),
         unitCostCents: line.costCents,
+        quantityCheck: line.quantityCheck,
       },
     ];
   });
