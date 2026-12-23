@@ -1,6 +1,6 @@
 import { serve, type Http2Bindings, type HttpBindings } from "@hono/node-server";
 
-export { readConfig, type Config } from "./config.ts";
+export { ConfigError, readConfig, type Config } from "./config.ts";
 
 export interface RunningServer {
   readonly origin: string;
@@ -31,6 +31,8 @@ export function startServer(
         fetch: (request: Request, env: HttpBindings | Http2Bindings) => handler(request, addressOf(request, env.incoming.socket.remoteAddress)),
         hostname: address.host,
         port: address.port,
+        // A caller that sends its request a little at a time does not hold a connection for ever.
+        serverOptions: { headersTimeout: 20_000, requestTimeout: 120_000 },
       },
       (info) => {
         const host = info.family === "IPv6" ? `[${info.address}]` : info.address;

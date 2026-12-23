@@ -112,31 +112,50 @@ describe("startServer", () => {
 });
 
 describe("readConfig", () => {
-  it("works with no settings at all, treats blank ones as missing and keeps the demo off", () => {
-    const defaults = {
-      HOST: "127.0.0.1", PORT: 8787, DATA_DIR: ".data/pglite", DEMO_MODE: false,
-      PUBLIC_URL: "http://127.0.0.1:5173", CLIENT_ADDRESS_HEADER: null,
-      liveAssistant: null, aiLimits: { callsPerDay: 50, microsPerMonth: 20_000_000 },
-    };
-    expect(readConfig({})).toEqual(defaults);
-    expect(readConfig({ HOST: "", PORT: "", DATA_DIR: "", DEMO_MODE: "", ANTHROPIC_API_KEY: "", AI_MODEL: "" })).toEqual(defaults);
+  const install = { DATABASE_URL: "postgres://app:secret@db:5432/quotes", FILES_DIR: "/data/files", PUBLIC_URL: "https://quotes.test/" };
+
+  it("does not start a real install without its settings, and names every one that is missing", () => {
+    expect(() => readConfig({})).toThrow("Missing settings: DATABASE_URL, FILES_DIR, PUBLIC_URL.");
+    expect(() => readConfig({ ...install, FILES_DIR: "" })).toThrow("Missing settings: FILES_DIR.");
+    expect(() => readConfig({ ...install, RESEND_API_KEY: "re_test" })).toThrow("Missing settings: MAIL_FROM.");
+    expect(() => readConfig({ ...install, MAIL_FROM: "quotes@example.test" })).toThrow("Missing settings: RESEND_API_KEY.");
   });
 
-  it.each([{ PORT: "abc" }, { PORT: "-1" }, { PORT: "70000" }, { PORT: "80.5" }, { DEMO_MODE: "yes" }, { AI_CALLS_PER_DAY: "-1" }, { PUBLIC_URL: "quotes" }, { PUBLIC_URL: "javascript:alert(1)" }])(
-    "refuses %o",
-    (env) => {
-      expect(() => readConfig(env)).toThrow();
-    },
-  );
+  it("reads a real install, treats blank values as missing and keeps the demo off", () => {
+    const expected = {
+      HOST: "127.0.0.1", PORT: 8787, DEMO_MODE: false, PUBLIC_URL: "https://quotes.test", CLIENT_ADDRESS_HEADER: null,
+      REQUESTS_PER_MINUTE: 600, mail: null, liveAssistant: null, aiLimits: { callsPerDay: 50, microsPerMonth: 20_000_000 },
+      storage: { kind: "postgres", url: install.DATABASE_URL, filesDir: "/data/files" },
+    };
+    expect(readConfig(install)).toMatchObject(expected);
+    expect(readConfig({ ...install, HOST: "", PORT: "", DEMO_MODE: "", ANTHROPIC_API_KEY: "", AI_MODEL: "" })).toMatchObject(expected);
+  });
+
+  it("needs nothing to try the demo, which never shares a database with real companies", () => {
+    expect(readConfig({ DEMO_MODE: "true" })).toMatchObject({
+      storage: { kind: "local", dataDir: ".data/pglite" },
+      PUBLIC_URL: "http://127.0.0.1:8787",
+    });
+    expect(() => readConfig({ ...install, DEMO_MODE: "true" })).toThrow("DEMO_MODE cannot be used with DATABASE_URL");
+  });
+
+  it.each([
+    { PORT: "abc" }, { PORT: "-1" }, { PORT: "70000" }, { PORT: "80.5" }, { DEMO_MODE: "yes" }, { AI_CALLS_PER_DAY: "-1" },
+    { PUBLIC_URL: "quotes" }, { PUBLIC_URL: "javascript:alert(1)" }, { DATABASE_URL: "mysql://secret@db" }, { MAIL_FROM: "not an address" },
+  ])("refuses %o, naming the setting and not its value", (env) => {
+    const attempt = () => readConfig({ ...install, ...env });
+    expect(attempt).toThrow(`Invalid settings: ${Object.keys(env).join(", ")}.`);
+    expect(attempt).not.toThrow("secret");
+  });
 
   it("turns the live assistant on only with its model and prices, and names what is missing", () => {
-    const live = { ANTHROPIC_API_KEY: "test-key", AI_MODEL: "some-model", AI_PRICE_INPUT: "3", AI_PRICE_OUTPUT: "15" };
+    const live = { ...install, ANTHROPIC_API_KEY: "test-key", AI_MODEL: "some-model", AI_PRICE_INPUT: "3", AI_PRICE_OUTPUT: "15" };
     expect(readConfig({ ...live, AI_DOLLARS_PER_MONTH: "7.5" })).toMatchObject({
       liveAssistant: { apiKey: "test-key", model: "some-model", price: { input: 3, output: 15 } },
       aiLimits: { microsPerMonth: 7_500_000 },
     });
     const incomplete = () => readConfig({ ...live, AI_MODEL: "", AI_PRICE_OUTPUT: "" });
-    expect(incomplete).toThrow("AI_MODEL, AI_PRICE_OUTPUT");
+    expect(incomplete).toThrow("Missing settings: AI_MODEL, AI_PRICE_OUTPUT.");
     expect(incomplete).not.toThrow("test-key");
   });
 });

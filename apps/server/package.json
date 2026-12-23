@@ -8,6 +8,7 @@
   "exports": "./src/server.ts",
   "scripts": {
     "start": "node --env-file-if-exists=../../.env src/main.ts",
+    "setup": "node --env-file-if-exists=../../.env src/setup-cli.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
