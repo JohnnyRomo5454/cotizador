@@ -1,9 +1,11 @@
 import { memoryFileStorage, type OutgoingMail } from "@ai-quotes/adapters";
 import {
+  createSession,
   createTenantDatabase,
   DEMO_TENANT_ID,
   getQuote,
   listHistory,
+  listUsers,
   migrate,
   openPglite,
   seedDemo,
@@ -14,6 +16,7 @@ import { tenantIdSchema } from "@ai-quotes/domain";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createApp, runDueWork, type AppDependencies, type QuoteNotice } from "../src/index.ts";
+import { createToken, hashToken } from "../src/tokens.ts";
 import { DELIVERY } from "./support.ts";
 
 const OTHER_COMPANY = tenantIdSchema.parse("de300000-0000-4000-8000-000000000002");
@@ -549,4 +552,99 @@ describe("files of a sent version", () => {
 
 it("had no unexpected failures", () => {
   expect(unexpected).toEqual([]);
+});
+
+describe("edges found when queue 05 was reviewed", () => {
+  const ask = (token: string, id: string, text: string) => call(token, "POST", "/public/quote/questions", { id, text });
+
+  it("another company cannot touch links, answers or files", async () => {
+    const { id, token } = await send();
+    const question = newId();
+    await ask(token, question, "When can you start?");
+    const other = createToken(OTHER_COMPANY, deps.randomBytes);
+    const tokenHash = await hashToken(other);
+    await database.withTenant(OTHER_COMPANY, async (tx) => {
+      const [user] = await listUsers(tx, "owner");
+      await createSession(tx, { tokenHash, userId: user?.id ?? "", expiresAt: new Date(START.getTime() + DAY) }, START);
+    });
+    const statuses = await Promise.all([
+      call(other, "POST", `/quotes/${id}/links`),
+      call(other, "DELETE", `/quotes/${id}/links`),
+      call(other, "GET", `/quotes/${id}/sending`),
+      call(other, "GET", `/quotes/${id}/questions`),
+      call(other, "POST", `/quotes/${id}/questions/${question}/answer`, { answer: "x" }),
+      call(other, "GET", `/quotes/${id}/versions/1/pdf`),
+      call(other, "POST", `/quotes/${id}/send`, { version: 1, revision: 2, email: true, remind: false }),
+    ]);
+    expect(statuses.map((each) => each.status)).toEqual([404, 404, 404, 404, 404, 404, 404]);
+    expect((await open(token)).questions).toMatchObject([{ answer: null }]);
+    expect(outbox).toEqual([]);
+  });
+
+  it("stops at twenty questions, with a clear answer", async () => {
+    const { token } = await send();
+    for (let count = 0; count < 20; count += 1) expect((await ask(token, newId(), `q${String(count)}`)).status).toBe(200);
+    expect(await ask(token, newId(), "one more")).toMatchObject({ status: 422, code: "too_many_questions" });
+  });
+
+  it("emails each answer of the same version", async () => {
+    const { id, token } = await send();
+    const [a, b] = [newId(), newId()];
+    await ask(token, a, "First?");
+    await ask(token, b, "Second?");
+    await call(session, "POST", `/quotes/${id}/questions/${a}/answer`, { answer: "Yes." });
+    await call(session, "POST", `/quotes/${id}/questions/${b}/answer`, { answer: "No." });
+    expect(outbox).toHaveLength(2);
+  });
+
+  it("lets one of two different answers win", async () => {
+    const { id, token } = await send();
+    const a = newId();
+    await ask(token, a, "First?");
+    const both = await Promise.all(["Yes.", "No."].map((answer) => call(session, "POST", `/quotes/${id}/questions/${a}/answer`, { answer })));
+    expect(both.map((each) => each.status).sort()).toEqual([200, 409]);
+    expect(outbox).toHaveLength(1);
+  });
+
+  it("gives up on an email after five failures", async () => {
+    mailFails = true;
+    const { id } = await send({ email: true });
+    for (let count = 1; count <= 8; count += 1) {
+      now = new Date(START.getTime() + count * 11 * 60_000);
+      await runDueWork(deps, DEMO_TENANT_ID);
+    }
+    expect(unexpected).toHaveLength(5);
+    expect((await call(session, "GET", `/quotes/${id}/sending`)).json["mail"]).toMatchObject([{ status: "failed" }]);
+  });
+
+  it("sends one email when send is pressed twice at once", async () => {
+    const { id, token } = await send({ email: false });
+    await call(session, "POST", `/quotes/${id}/revise`, { version: 1 });
+    const quote = (await call(session, "GET", `/quotes/${id}`)).json["quote"] as { revision: number };
+    const body = { version: 2, revision: quote.revision, email: true, remind: true };
+    const both = await Promise.all([1, 2].map(() => call(session, "POST", `/quotes/${id}/send`, body)));
+    expect(both.map((each) => each.status)).toEqual([200, 200]);
+    expect(outbox).toHaveLength(1);
+    expect((await call(token, "GET", "/public/quote")).json["quote"]).toMatchObject({ state: "superseded" });
+    expect(await accept(token)).toMatchObject({ status: 409, code: "stale_version" });
+  });
+
+  it("rejects a name nobody can see", async () => {
+    const { token } = await send();
+    for (const signerName of ["   ", "\u200b\u200b", "\u3000", "a\nb", "a\u0000"]) {
+      expect((await accept(token, { signerName })).status, JSON.stringify(signerName)).toBe(400);
+    }
+    expect((await open(token)).state).toBe("open");
+  });
+
+  it("counts the last valid day in the time zone of the company", async () => {
+    const early = await send();
+    const late = await send();
+    const company = (await call(session, "GET", "/company")).json["company"] as { timeZone: string };
+    expect(company.timeZone).toBe("America/Chicago");
+    now = new Date("2026-06-10T03:59:00Z");
+    expect((await accept(early.token)).status).toBe(200);
+    now = new Date("2026-06-10T07:01:00Z");
+    expect((await accept(late.token)).status).toBe(409);
+  });
 });

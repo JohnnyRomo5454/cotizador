@@ -17,6 +17,7 @@ import { dictionaries } from "../i18n/index.ts";
 import { Dialog, ErrorNote, TextAreaField, TextField } from "../ui/components.tsx";
 import { saveFile } from "../ui/download.ts";
 import { useAction, useBlobUrl, useResource } from "../ui/hooks.ts";
+import { outgoing, type Outgoing } from "../ui/outgoing.ts";
 import { QuoteDocument } from "../ui/QuoteDocument.tsx";
 import { SignatureImage, SignaturePad } from "../ui/Signature.tsx";
 
@@ -399,8 +400,7 @@ function Questions({ api, quote, onAnswer }: { api: CustomerApi; quote: Quote; o
   const [text, setText] = useState("");
   const [tried, setTried] = useState(false);
   const [done, setDone] = useState(false);
-  // The same question keeps its id if it has to be sent again.
-  const id = useRef(crypto.randomUUID());
+  const sending = useRef<Outgoing | null>(null);
   const { busy, error, run } = useAction();
   const missing = text.trim() === "";
   return (
@@ -433,8 +433,9 @@ function Questions({ api, quote, onAnswer }: { api: CustomerApi; quote: Quote; o
           setDone(false);
           if (missing) return;
           run(async () => {
-            onAnswer(await api.ask(id.current, text));
-            id.current = crypto.randomUUID();
+            sending.current = outgoing(sending.current, text, () => crypto.randomUUID());
+            onAnswer(await api.ask(sending.current.id, text));
+            sending.current = null;
             setText("");
             setTried(false);
             setDone(true);
