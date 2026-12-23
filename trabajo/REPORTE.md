@@ -1,6 +1,6 @@
 # Reporte: Cola 06, demo publicable e instalación real
 
-**Estado:** en verificación final, con un paso manual tuyo para que la demo quede en línea. **Revisión de la cola 05:** CORREGIR; un fallo leve en la revisión y uno grave encontrado al final, ambos arreglados y con test (`trabajo/revisiones/cola-05.md`).
+**Estado:** terminada, con un paso manual tuyo para que la demo quede en línea. **Revisión de la cola 05:** CORREGIR; un fallo leve en la revisión y uno grave encontrado al final, ambos arreglados y con test (`trabajo/revisiones/cola-05.md`).
 
 ## Lo único que tienes que hacer
 1. En GitHub: **Settings → Pages → Source: GitHub Actions**.
@@ -20,7 +20,7 @@ Quedará en `https://johnnyromo5454.github.io/cotizador/`. **Mientras Pages est�
 |---|---|
 | Demo probada desde una subruta | `e2e/published.spec.ts` la sirve en `/ai-quotes/`, recorre y recarga cada pantalla y baja el PDF |
 | Integración del servidor contra Postgres en CI | `npm run test:postgres`, 151 tests; job `postgres` de `ci.yml` |
-| `npm run check` en verde | Pendiente: corriendo la verificación completa |
+| `npm run check` en verde | 864 tests de Vitest y 52 de Playwright; incluyen los de las colas 01 a 05 |
 
 | Caso pedido | Test |
 |---|---|
