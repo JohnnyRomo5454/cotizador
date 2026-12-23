@@ -51,7 +51,7 @@ test("reads the same file again once it was corrected", async ({ page }) => {
 
 test("says when the list of problems or the preview is not complete", async ({ page }) => {
   await enter(page);
-  await openQuote(page, "Porch repair");
+  await openQuote(page, "Guest room");
   for (let line = 1; line <= 7; line += 1) {
     await page.getByRole("button", { name: "Add a custom line" }).click();
     await page.getByRole("group", { name: `Line ${String(line)}` }).getByLabel("Description").fill(`Thing ${String(line)}`);

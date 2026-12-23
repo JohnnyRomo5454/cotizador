@@ -1,7 +1,7 @@
 import type { FileStorage, Mailer, RenderQuotePdf } from "@ai-quotes/adapters";
 import type { DraftModel } from "@ai-quotes/ai";
 import { findSessionUser, type Actor, type AiLimits, type TenantDatabase, type TenantTransaction, type User } from "@ai-quotes/db";
-import { IMAGE_TYPES, removeImageMetadata, sniffImageType, type ImageType, type TenantId } from "@ai-quotes/domain";
+import { IMAGE_TYPES, longTextSchema, removeImageMetadata, sniffImageType, type ImageType, type TenantId } from "@ai-quotes/domain";
 import type { Context, MiddlewareHandler } from "hono";
 import { z } from "zod";
 import { ApiError, invalidInput } from "./errors.ts";
@@ -216,6 +216,6 @@ export const pageQuery = {
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
 };
-export const searchQuery = z.string().max(200).default("");
+export const searchQuery = longTextSchema(200).default("");
 export const archivedQuery = z.enum(["true", "false"]).default("false").transform((value) => value === "true");
 export const archiveBody = z.strictObject({ revision: revisionSchema, archived: z.boolean() });

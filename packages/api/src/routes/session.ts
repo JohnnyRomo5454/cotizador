@@ -1,5 +1,5 @@
 import { createSession, deleteSession, findSignIn, getCompany, getUser, listUsers, type User } from "@ai-quotes/db";
-import { roleSchema, type TenantId } from "@ai-quotes/domain";
+import { lineTextSchema, roleSchema, type TenantId } from "@ai-quotes/domain";
 import { Hono } from "hono";
 import { z } from "zod";
 import { AttemptLimit } from "../attempt-limit.ts";
@@ -23,7 +23,7 @@ const MAX_PER_EMAIL = 100;
 
 const demoBody = z.strictObject({ role: roleSchema });
 const passwordBody = z.strictObject({
-  email: z.string().trim().toLowerCase().min(1).max(254),
+  email: lineTextSchema(254).toLowerCase(),
   password: z.string().min(1).max(MAX_PASSWORD_LENGTH),
 });
 

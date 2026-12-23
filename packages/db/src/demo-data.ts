@@ -245,8 +245,8 @@ export const DEMO_QUOTES: readonly DemoQuote[] = [
     story: [],
   },
   {
-    customer: 6,
-    title: "Porch repair",
+    customer: 1,
+    title: "Guest room",
     daysAgo: 0,
     lines: [],
     story: [],

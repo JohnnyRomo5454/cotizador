@@ -59,9 +59,11 @@ export async function expectNoOverflow(page: Page, where: string): Promise<void>
   expect(Math.max(...overflow), `sideways overflow on ${where}`).toBeLessThanOrEqual(0);
 }
 
-/** WCAG 2.1 A and AA, color contrast included. */
+/** WCAG 2.2 A and AA, color contrast included, and headings that do not skip a level. */
 export async function expectAccessible(page: Page, where: string): Promise<void> {
-  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  const { violations } = await new AxeBuilder({ page })
+    .options({ runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"], rules: { "heading-order": { enabled: true } } })
+    .analyze();
   const found = violations.map((each) => `${each.id}: ${each.nodes.map((node) => node.target.join(" ")).join(", ")}`);
   expect(found, `accessibility on ${where}`).toEqual([]);
 }

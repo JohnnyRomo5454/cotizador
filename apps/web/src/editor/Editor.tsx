@@ -462,7 +462,7 @@ function Draft({ data, initial, saved, onReload, onSent }: DraftProps) {
           {live === null ? (
             <p className="notice danger">{t.editor.tooLarge}</p>
           ) : (
-            <QuoteDocument quote={preview(form, data, customer)} logoUrl={logo} />
+            <QuoteDocument quote={preview(form, data, customer)} logoUrl={logo} headingLevel={3} />
           )}
         </Dialog>
       )}

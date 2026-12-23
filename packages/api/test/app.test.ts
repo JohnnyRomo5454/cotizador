@@ -421,6 +421,26 @@ describe("limits and errors", () => {
     });
   });
 
+  it("refuses characters the database cannot store, wherever they arrive", async () => {
+    const { id, customerId } = await make.quote();
+    const taxes = (taxId: string) => [{ id: taxId, name: "Tax", ratePpm: 1 }];
+    const saveWith = (taxId: string) => ({ revision: 1, draft: { ...draft(customerId, []), taxes: taxes(taxId) } });
+    const tries: [string, string, unknown?][] = [
+      ["GET", "/customers?search=%00"],
+      ["GET", "/price-items?search=a%00b"],
+      ["GET", "/quotes?search=%00"],
+      ["PUT", `/quotes/${id}/attachments/${newId()}?name=%00`, JPEG],
+      ["PUT", `/quotes/${id}/draft`, saveWith("a\u0000")],
+      ["PUT", `/quotes/${id}/draft`, saveWith("a".repeat(101))],
+    ];
+    for (const [method, path, body] of tries) {
+      const answer = await call(app, tokens.owner, method, path, body);
+      expect(answer.status, `${method} ${path}`).toBe(400);
+      expect(answer.body["error"]).toMatchObject({ code: "invalid_input" });
+    }
+    expect(unexpected).toEqual([]);
+  });
+
   it("refuses a body over the limit, announced or not", async () => {
     const big = JSON.stringify({ name: "x".repeat(1024 * 1024) });
     expect((await call(app, tokens.owner, "POST", "/customers", big)).status).toBe(413);

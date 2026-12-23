@@ -42,6 +42,21 @@ describe("the demo assistant", () => {
     expect(proposal.questions).toHaveLength(1);
   });
 
+  it.each([
+    ["Paint a 12x15 bedroom with 8 foot walls.", "en"],
+    ["Paint a 12x15 bedroom where the walls are 8 ft.", "en"],
+    ["Pintar una recámara de 12x15 con paredes de 8 pies.", "es"],
+  ] as const)("reads the height that goes with the walls: %s", async (job, locale) => {
+    const { proposal } = await run(job, locale);
+    expect(proposal.lines).toMatchObject([{ description: "Paint walls", quantityThousandths: 432_000 }]);
+    expect(proposal.questions).toEqual([]);
+  });
+
+  it("does not take the length of one wall for its height", async () => {
+    const { proposal } = await run("In a 12x15 bedroom paint only the 10 ft wall.");
+    expect(proposal.lines).toMatchObject([{ quantityThousandths: 0, quantityCheck: "missing" }]);
+  });
+
   it("keeps apart two rooms that are described one after the other", async () => {
     const { proposal } = await run("Living room 12x15. Paint the ceiling. Kitchen 10x10. Paint the ceiling.", "en", [CEILING]);
     expect(proposal.lines.map((line) => line.quantityThousandths)).toEqual([180_000, 100_000]);

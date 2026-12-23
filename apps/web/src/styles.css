@@ -966,6 +966,10 @@ button.choice[aria-pressed="true"] {
 
 /* The customer's view */
 
+.document h2 {
+  font-size: 1rem;
+}
+
 .document header {
   display: flex;
   flex-wrap: wrap;

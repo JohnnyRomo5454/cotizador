@@ -11,6 +11,8 @@ import type { ReactNode } from "react";
 interface Props {
   readonly quote: CustomerDocument;
   readonly logoUrl: string | null;
+  /** 2 right under the title of a page, 3 inside a dialog, whose own title is a 2. */
+  readonly headingLevel: 2 | 3;
   /** The customer already decided about the optional lines. */
   readonly isAccepted?: boolean;
   /** Lets the reader choose the optional lines. Without it they are only shown. */
@@ -23,8 +25,9 @@ interface Props {
 }
 
 /** The quote as the customer reads it, in the language of the quote. */
-export function QuoteDocument({ quote, logoUrl, isAccepted = false, choice }: Props) {
+export function QuoteDocument({ quote, logoUrl, headingLevel, isAccepted = false, choice }: Props) {
   const { locale, totals } = quote;
+  const Heading = headingLevel === 2 ? "h2" : "h3";
   const d = DOCUMENT_TEXT[locale];
   const money = (cents: number) => formatMoney(cents, locale);
   const fixed = quote.lines.filter((line) => !line.optional);
@@ -82,11 +85,11 @@ export function QuoteDocument({ quote, logoUrl, isAccepted = false, choice }: Pr
         <strong>{quote.customerName}</strong>
         {quote.customerAddress !== "" && <span className="block pre">{quote.customerAddress}</span>}
       </p>
-      <h3>{quote.title}</h3>
+      <Heading>{quote.title}</Heading>
       {fixed.length > 0 && table(quote.title, fixed)}
       {optional.length > 0 && (
         <>
-          <h3>{d.optionalItems}</h3>
+          <Heading>{d.optionalItems}</Heading>
           <p className="hint">{choice === undefined ? d.optionalNote : choice.note}</p>
           {table(d.optionalItems, optional, (line) =>
             choice === undefined ? (
@@ -142,7 +145,7 @@ export function QuoteDocument({ quote, logoUrl, isAccepted = false, choice }: Pr
       </dl>
       {quote.notes !== "" && (
         <>
-          <h3>{d.notes}</h3>
+          <Heading>{d.notes}</Heading>
           <p className="pre">{quote.notes}</p>
         </>
       )}

@@ -12,6 +12,8 @@ interface Ideas {
 }
 
 const HEIGHT = /(?:(?:techos?|ceilings?|paredes|walls?)(?: (?:de|a|are|is))? )?(\d+(?:[.,]\d+)?) ?(?:-? ?(?:ft|feet|foot|pies?|m|metros?|') ?)(?:de (?:alto|altura)|high|tall|(?:high )?ceilings?)\b|(?:techos?|ceilings?)(?: (?:de|a|are|is|at))+ (\d+(?:[.,]\d+)?) ?(?:ft|feet|foot|pies?|m|metros?|')/u;
+/** "8 foot walls". Only plural: "a 10 foot wall" may be ten feet long. The word also says what to paint, so it is not in HEIGHT. */
+const WALL_HEIGHT = /(\d+(?:[.,]\d+)?) ?-?(?:ft|feet|foot|pies?|m|metros?|') walls\b|\b(?:paredes|walls)(?: (?:de|a|are|at))+ (\d+(?:[.,]\d+)?) ?(?:ft|feet|foot|pies?|m|metros?|')(?![\p{L}\d]| (?:cuadrados?|de largo|long|wide))/u;
 const SEVERAL_ROOMS = /(\d+) (?:\p{L}+ )?(?:bedrooms|rooms|bathrooms|offices|cuartos|habitaciones|recamaras|banos|oficinas)\b/u;
 
 function ideasOf(plain: string): Ideas {
@@ -94,7 +96,7 @@ function toNumber(text: string): number {
 function readRoom(plain: string): Room | null {
   const [sides] = statedSides(plain);
   if (sides === undefined) return null;
-  const high = HEIGHT.exec(plain);
+  const high = HEIGHT.exec(plain) ?? WALL_HEIGHT.exec(plain);
   const height = high?.[1] ?? high?.[2] ?? sides[3];
   const several = SEVERAL_ROOMS.exec(plain);
   return {

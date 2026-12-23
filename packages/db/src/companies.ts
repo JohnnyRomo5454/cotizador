@@ -139,6 +139,22 @@ export async function listUsers(tx: TenantTransaction, role: Role): Promise<User
   );
 }
 
+/**
+ * Lets someone who was turned off come back, as the same person in the history
+ * of the quotes. Returns false when nobody turned off has that address.
+ */
+export async function reactivateUser(
+  tx: TenantTransaction,
+  user: Omit<User, "id"> & { readonly email: string; readonly passwordHash: string },
+): Promise<boolean> {
+  const rows = await tx.query(
+    `UPDATE "user" SET active = true, name = $1, role = $2, password_hash = $3
+     WHERE NOT active AND email = $4 RETURNING id`,
+    [user.name, user.role, user.passwordHash, emailKey(user.email)],
+  );
+  return rows.length === 1;
+}
+
 /** Signs a user out everywhere and keeps them out. */
 export async function deactivateUser(tx: TenantTransaction, userId: string): Promise<void> {
   await tx.query(`UPDATE "user" SET active = false WHERE id = $1`, [userId]);

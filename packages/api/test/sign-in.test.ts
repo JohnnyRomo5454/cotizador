@@ -121,6 +121,12 @@ describe("signing in to a real install", () => {
     expect(nobody).toEqual(wrong);
   });
 
+  it("refuses an address with characters that no address has", async () => {
+    for (const email of ["owner\u0000@example.test", "\ud800", " "]) {
+      expect(await signIn(email), JSON.stringify(email)).toMatchObject({ status: 400, error: { code: "invalid_input" } });
+    }
+  });
+
   it("stops one address after twenty wrong tries, even all at once, and no one else", async () => {
     const tries = await Promise.all(Array.from({ length: 25 }, () => signIn("nobody@example.test", "x", "198.51.100.7")));
     expect(tries.filter((each) => each.status === 429)).toHaveLength(5);

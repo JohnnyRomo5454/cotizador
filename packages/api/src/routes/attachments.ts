@@ -9,6 +9,7 @@ import {
   type Attachment,
   type TenantTransaction,
 } from "@ai-quotes/db";
+import { longTextSchema } from "@ai-quotes/domain";
 import { Hono } from "hono";
 import { z } from "zod";
 import {
@@ -27,7 +28,7 @@ import { ApiError } from "../errors.ts";
 
 export const MAX_PHOTOS = 20;
 
-const uploadQuery = z.object({ name: z.string().trim().max(200).default("") });
+const uploadQuery = z.object({ name: longTextSchema(200).default("") });
 
 /** The storage key never leaves the server. */
 function view({ id, fileName, contentType, byteSize, createdAt }: Attachment) {

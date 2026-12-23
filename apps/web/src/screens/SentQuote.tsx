@@ -80,7 +80,7 @@ export function SentQuote({ data, freshLink, onReload }: Props) {
       {user.role === "owner" && <Links quote={quote} freshLink={freshLink} onChanged={history.reload} />}
       <Questions quoteId={quote.id} questions={questions} onAnswered={history.reload} />
       <section className="card">
-        <QuoteDocument quote={document} logoUrl={logo} isAccepted={quote.acceptance !== null} />
+        <QuoteDocument quote={document} logoUrl={logo} headingLevel={2} isAccepted={quote.acceptance !== null} />
       </section>
       <Photos quoteId={quote.id} readOnly />
       <History quote={quote} history={history} />

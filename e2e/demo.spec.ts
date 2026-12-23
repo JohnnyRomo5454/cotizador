@@ -44,17 +44,24 @@ test.describe("on a phone", () => {
     await next();
     await expect(heading(page, /Quote #/)).toBeVisible();
     await step(3, "Describe the job");
-    await page.getByRole("textbox", { name: /What does the job need/ }).fill("Paint a 12x15 bedroom with 8 foot walls.");
+    // Word for word what the tour suggests: it has to leave a quote that can be sent.
+    const [, example = ""] = /For example: (.+?\.)/.exec((await tour(page).textContent()) ?? "") ?? [];
+    await page.getByRole("textbox", { name: /What does the job need/ }).fill(example);
     await page.getByRole("button", { name: "Prepare a draft" }).click();
-    await expect(page.getByRole("group", { name: "Line 1", exact: true })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Line 1", exact: true }).getByLabel("Quantity")).toHaveValue("432");
     await next();
     await step(4, "Review before anything goes out");
     await tour(page).getByRole("button", { name: "Back" }).click();
     await step(3, "Describe the job");
     await next();
+    await page.getByRole("button", { name: "Send to the customer" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Send quote" }).click();
+    await expect(page.getByText("The quote was sent.")).toBeVisible();
+    await page.keyboard.press("Escape");
     await next();
     await expect(heading(page, "Demo mailbox")).toBeVisible();
     await step(5, "See what your customer sees");
+    await expect(page.getByRole("listitem").filter({ has: page.locator("a[href*='#/q/']") }).first()).toContainText("Guest room");
 
     await page.getByRole("link", { name: /#\/q\// }).first().click();
     await expect(page.getByTestId("quote-state")).toHaveAttribute("data-state", "open");

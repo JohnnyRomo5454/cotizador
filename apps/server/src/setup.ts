@@ -8,6 +8,7 @@ import {
   deactivateUser,
   findSignIn,
   listTenantIds,
+  reactivateUser,
   setSignIn,
   type Database,
 } from "@ai-quotes/db";
@@ -124,6 +125,7 @@ export async function runSetup(args: readonly string[], context: SetupContext): 
     const userId = context.newId();
     await tenants.withTenant(tenantId, async (tx) => {
       if ((await findSignIn(tx, address)) !== null) throw new SetupError("Someone already signs in with that email.");
+      if (await reactivateUser(tx, { name, role, email: address, passwordHash: hash })) return;
       await createUser(tx, { id: userId, name, role });
       await setSignIn(tx, userId, { email: address, passwordHash: hash });
     });

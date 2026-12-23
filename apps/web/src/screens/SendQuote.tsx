@@ -35,7 +35,7 @@ export function SendQuote(props: Props) {
     <Dialog title={t.sending.title} wide onClose={props.onClose}>
       <p>{t.sending.review}</p>
       <div className="paper">
-        <QuoteDocument quote={props.document} logoUrl={props.logoUrl} />
+        <QuoteDocument quote={props.document} logoUrl={props.logoUrl} headingLevel={3} />
       </div>
       <Loaded resource={sending}>
         {({ email: service }) => {

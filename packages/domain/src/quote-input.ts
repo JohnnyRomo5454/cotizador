@@ -38,7 +38,7 @@ export const adjustmentSchema = z.discriminatedUnion("kind", [
 export type Adjustment = z.infer<typeof adjustmentSchema>;
 
 export const taxSchema = z.strictObject({
-  id: z.string().min(1),
+  id: lineTextSchema(100),
   name: lineTextSchema(100),
   ratePpm: ratePpmSchema,
 });

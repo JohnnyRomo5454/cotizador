@@ -139,6 +139,7 @@ function Offer({ api, quote, onAnswer }: { api: CustomerApi; quote: Quote; onAns
         <QuoteDocument
           quote={document}
           logoUrl={logo}
+          headingLevel={2}
           isAccepted={acceptance !== null}
           {...(isOpen ? { choice: { note: c.options, label: c.add, chosen: choice.chosen, onChange: choice.change } } : {})}
         />

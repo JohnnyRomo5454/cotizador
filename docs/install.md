@@ -63,7 +63,7 @@ docker compose exec -e SETUP_PASSWORD app node apps/server/src/setup-cli.ts \
 |---|---|
 | `add-user --role employee --owner "Name" --email …` | Adds a person. `--role owner` or `employee` |
 | `set-password --email …` | Changes a password and closes that person's sessions |
-| `turn-off --email …` | That person can no longer sign in |
+| `turn-off --email …` | That person can no longer sign in. `add-user` with the same email lets them back in |
 
 Run `unset SETUP_PASSWORD` when you finish.
 
