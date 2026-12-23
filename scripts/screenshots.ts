@@ -11,6 +11,8 @@ const OUT = "docs/images";
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 800 };
 
+const IN_SPANISH = "Entrar como dueño";
+
 const browser = await chromium.launch();
 
 async function capture(
@@ -18,11 +20,13 @@ async function capture(
   viewport: typeof PHONE,
   scheme: "light" | "dark",
   prepare: (page: Page) => Promise<void>,
+  enter = "Enter as the owner",
 ): Promise<void> {
   const context = await browser.newContext({ viewport, colorScheme: scheme, deviceScaleFactor: 2, locale: "en-US" });
   const page = await context.newPage();
   await page.goto(BASE);
-  await page.getByRole("button", { name: "Enter as the owner" }).click();
+  if (enter === IN_SPANISH) await page.getByRole("button", { name: "Español" }).click();
+  await page.getByRole("button", { name: enter }).click();
   await page.getByRole("link", { name: /Basement finishing/ }).waitFor();
   await prepare(page);
   // The screen title takes the focus on arrival; a picture does not need its ring.
@@ -84,17 +88,10 @@ await capture("draft-phone", PHONE, "light", async (page) => {
   });
 });
 
-/** What the customer opens, once the contractor has sent it. */
-await capture("customer-phone", PHONE, "light", async (page) => {
-  await openQuote(page);
-  await page.getByLabel("Optional: the customer decides").last().check();
-  await page.getByTestId("save-status").getByText("All changes saved").waitFor();
-  await page.getByRole("button", { name: "Send to the customer" }).click();
-  await page.getByRole("button", { name: "Send quote" }).click();
-  await page.goto(await page.getByLabel("Link", { exact: true }).inputValue());
-  await page.getByLabel(/^Add /).check();
-  await page.getByLabel("Draw your name", { exact: true }).check();
-  const pad = page.getByRole("img", { name: "Draw your name here" });
+/** Signs on the open page of a customer, whose labels are in the language of the quote. */
+const drawName = async (page: Page, choice: string, padName: string) => {
+  await page.getByLabel(choice, { exact: true }).check();
+  const pad = page.getByRole("img", { name: padName });
   await pad.evaluate((element) => {
     element.closest("form")?.scrollIntoView({ block: "end" });
   });
@@ -106,7 +103,55 @@ await capture("customer-phone", PHONE, "light", async (page) => {
     if (index === 0) await page.mouse.down();
   }
   await page.mouse.up();
+};
+
+/** What the customer opens, once the contractor has sent it. */
+await capture("customer-phone", PHONE, "light", async (page) => {
+  await openQuote(page);
+  await page.getByLabel("Optional: the customer decides").last().check();
+  await page.getByTestId("save-status").getByText("All changes saved").waitFor();
+  await page.getByRole("button", { name: "Send to the customer" }).click();
+  await page.getByRole("button", { name: "Send quote" }).click();
+  await page.goto(await page.getByLabel("Link", { exact: true }).inputValue());
+  await page.getByLabel(/^Add /).check();
+  await drawName(page, "Draw your name", "Draw your name here");
   await page.getByRole("button", { name: /^Accept for/ }).waitFor();
 });
+
+/** The same three steps for the README in Spanish. */
+const draftInSpanish = async (page: Page, sample: string, added: RegExp) => {
+  await page.getByRole("button", { name: "Nueva cotización" }).click();
+  await page.getByLabel("¿Cuál es el trabajo?").fill(sample);
+  await page.getByLabel("Cliente nuevo").check();
+  await page.getByLabel("Nombre del cliente").fill("Ana Ejemplo");
+  await page.getByRole("button", { name: "Crear cotización" }).click();
+  await page.getByLabel("Idioma de la cotización").selectOption({ label: "Español" });
+  await page.getByRole("button", { name: sample }).click();
+  await page.getByRole("button", { name: "Preparar un borrador" }).click();
+  await page.getByText(added).waitFor();
+};
+await capture("assistant-phone-es", PHONE, "light", async (page) => {
+  await draftInSpanish(page, "Oficina pequeña", /^Se agregaron \d+ líneas/);
+  await page.locator("summary").evaluate((panel) => {
+    panel.scrollIntoView();
+  });
+}, IN_SPANISH);
+await capture("draft-phone-es", PHONE, "light", async (page) => {
+  await draftInSpanish(page, "Oficina pequeña", /^Se agregaron \d+ líneas/);
+  await page.getByText("Por confirmar:").first().evaluate((mark) => {
+    mark.scrollIntoView({ block: "center" });
+  });
+}, IN_SPANISH);
+await capture("customer-phone-es", PHONE, "light", async (page) => {
+  await draftInSpanish(page, "Sala y pasillo", /^Se agregaron \d+ líneas/);
+  await page.getByLabel("Opcional: el cliente decide").last().check();
+  await page.getByTestId("save-status").getByText("Todos los cambios guardados").waitFor();
+  await page.getByRole("button", { name: "Enviar al cliente" }).click();
+  await page.getByRole("button", { name: "Enviar cotización" }).click();
+  await page.goto(await page.getByLabel("Enlace", { exact: true }).inputValue());
+  await page.getByLabel(/^Agregar /).check();
+  await drawName(page, "Dibujar tu nombre", "Dibuja tu nombre aquí");
+  await page.getByRole("button", { name: /^Aceptar por/ }).waitFor();
+}, IN_SPANISH);
 
 await browser.close();

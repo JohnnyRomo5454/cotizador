@@ -1,58 +1,48 @@
-# Reporte: Cola 06, demo publicable e instalación real
+# Reporte: Cola 07, portafolio y auditoría final
 
-**Estado:** terminada, con un paso manual tuyo para que la demo quede en línea. **Revisión de la cola 05:** CORREGIR; un fallo leve en la revisión y uno grave encontrado al final, ambos arreglados y con test (`trabajo/revisiones/cola-05.md`).
+**Estado:** terminada. **Revisión de la cola 06:** CORREGIR; un fallo medio y cinco leves, todos arreglados y con test (`trabajo/revisiones/cola-06.md`). **Veredicto final:** `trabajo/revisiones/final.md`.
 
-## Lo único que tienes que hacer
-1. En GitHub: **Settings → Pages → Source: GitHub Actions**.
-2. Para publicarla en ese momento: **Actions → Publish demo → Run workflow** (rama `main`). Si no, se publica sola con el siguiente push a `main`.
+## Lo que tienes que hacer
+1. **Encender la demo:** en GitHub, **Settings → Pages → Source: GitHub Actions**; después **Actions → Publish demo → Run workflow** (rama `main`). Quedará en `https://johnnyromo5454.github.io/cotizador/`. Hasta entonces, el enlace del README no abre y «Publish demo» sale en rojo.
+2. **Poner tu enlace de Upwork** donde dice `[UPWORK_LINK]`: `README.md`, `README.es.md` y `docs/portfolio.md`.
+3. **Grabar el video** con el guion de `docs/portfolio.md`.
 
-Quedará en `https://johnnyromo5454.github.io/cotizador/`. **Mientras Pages esté apagado, el flujo «Publish demo» saldrá en rojo;** es lo esperado.
+Cuando la demo abra, puedes borrar de los dos README la frase «Si esa página no abre…».
 
 ## Qué se hizo
-- **Demo publicable:** aviso de demo, botón «Reiniciar demo», recorrido guiado de 5 pasos, y avisos cuando el navegador no puede guardar o no puede abrir sus datos.
-- **Instalación real (`apps/server`):** PostgreSQL, entrada con correo y contraseña, comando para crear la empresa y las personas, archivos en disco, correo por Resend, cabeceras de seguridad, límites, y la misma app web servida por el servidor.
-- **Docker:** `Dockerfile`, `compose.yaml` y la guía `docs/install.md` con copias de seguridad y restauración.
-- **GitHub Actions:** pruebas contra PostgreSQL, construcción y arranque de la imagen, y publicación de la demo solo si CI pasó.
-- **Base de datos:** migración `0005_sign_in`. Una versión vieja se niega a abrir datos de una más nueva.
+- **README en inglés y en español:** problema, solución, qué hace y qué no, demo, capturas, cómo se adapta a un negocio, costo estimado de la IA con su fuente, y «Hire me».
+- **`docs/evidence.md`:** cada promesa de los README con las pruebas que la sostienen.
+- **`docs/portfolio.md`:** texto para Upwork y guion de un minuto.
+- **Capturas nuevas,** también en español (`scripts/screenshots.ts`).
+- **Auditoría** de seguridad, accesibilidad, rendimiento, idiomas y recorrido de punta a punta.
+- **Arreglos:** una persona apagada puede volver con su mismo correo; los caracteres que la base no acepta se rechazan sin error interno; el ejemplo del recorrido ya da una cotización que se puede enviar y que aparece en el buzón; los títulos de la página del cliente siguen el orden correcto.
+- **Documentación:** confirmadas en el repositorio oficial de OWASP las 600.000 iteraciones de las contraseñas, que estaban como `[VERIFICAR]`.
 
 ## Criterios de aceptación
 | Criterio | Cómo se comprobó |
 |---|---|
-| Demo probada desde una subruta | `e2e/published.spec.ts` la sirve en `/ai-quotes/`, recorre y recarga cada pantalla y baja el PDF |
-| Integración del servidor contra Postgres en CI | `npm run test:postgres`, 151 tests; job `postgres` de `ci.yml` |
-| `npm run check` en verde | 864 tests de Vitest y 52 de Playwright; incluyen los de las colas 01 a 05 |
+| `final.md` con veredicto y pendientes | Escrito |
+| `npm run check` en verde, y las colas anteriores siguen funcionando | En curso al escribir esto |
+| Cada promesa del README apunta a un test | `tests/readme.test.ts` |
+| Ningún dato real en el repo | `tests/public-files.test.ts`; el historial se revisó a mano |
 
-| Caso pedido | Test |
-|---|---|
-| Celular lento: peso y tiempo con límite | `e2e/published.spec.ts`. Medido aquí: primera pantalla 152 kB en 1,8 s; lista para usar 6,2 MB en 38 s. Límites: 200 kB / 6 s y 7 MB / 75 s |
-| Sin almacenamiento; datos de versión anterior o más nueva | `e2e/demo.spec.ts` |
-| Falta una variable | `tests/backend-check.test.ts`; también a mano con `npm start` |
-| Instalación real en el navegador, sin restos de demo | `e2e/install.spec.ts` |
+También: `npm run test:postgres` contra PostgreSQL 16, en curso al escribir esto.
 
-Además, aquí a mano: levanté `compose.yaml` completo, creé la empresa, hice una copia, borré todo y la restauré con los comandos de la guía; volvieron el acceso y el logo.
-
-## Qué falló y cómo se arregló
-- **La demo no arrancaba para nadie durante una hora al día** en las semanas posteriores a un cambio de horario. Lo destapó la verificación final, que cruzó esa hora. Venía de colas anteriores.
-- **Si la demo no podía preparar su base de datos, se quedaba «preparando» para siempre** y reintentaba sin parar. Lo encontró el test de datos de una versión más nueva. Ahora muestra el error y ofrece reiniciar.
+## Qué falló
+- El test del recorrido de la cola 06 abría el correo de otra cotización y pasaba, aunque la del propio recorrido no se podía enviar. Ahora usa el ejemplo literal y sigue esa misma cotización.
+- Al escribir el README, su test encontró que el tamaño de la petición a la IA estaba mal puesto (7,900 caracteres en vez de 7,800).
 
 ## Qué queda y avisos
-- **Resend y Claude nunca se han probado contra el servicio real.** Los ejemplos de Resend están escritos a partir de su SDK oficial (6.51.0), no grabados. Antes de un cliente, hay que mandarse una cotización de prueba.
-- **[VERIFICAR]** las 600.000 iteraciones que recomienda OWASP y la página de claves de idempotencia de Resend: solo las vi en resultados de búsqueda, no pude abrirlas.
-- **[VERIFICAR]** que GitHub Pages comprima el motor de base de datos. La prueba de celular lento supone que sí; sin compresión serían unos 17 MB la primera vez.
-- **La demo pesa** (6 MB la primera visita) porque lleva PostgreSQL dentro del navegador.
-- La prueba de celular lento limita la red de todo, pero el procesador solo el de la página, no el del motor de datos.
-- La entrada real es solo correo y contraseña: sin segundo factor ni recuperación por correo.
-- El límite de intentos se cuenta por proceso y se pierde al reiniciar.
-- Cuando la demo esté en línea, conviene poner el enlace en el README (cola 07).
-- Cambié dos tests de la base de datos para que valgan también en PostgreSQL real (alteración de datos y doble aceptación a la vez); comprueban lo mismo.
+- **Claude y Resend nunca se han usado de verdad.** Los costos de IA son una estimación sobre tokens supuestos.
+- **[VERIFICAR]** la página de Resend sobre claves de idempotencia, y que GitHub Pages comprima el motor de base de datos de la demo.
+- No se pudieron comprobar las firmas de los paquetes de npm: la red de aquí lo bloquea. `npm audit` da 0 avisos.
+- Tu nombre aparece en la licencia y en los README, y tu usuario de GitHub en el enlace de la demo. No hay correo ni teléfono tuyo.
+- Los límites conocidos están en `trabajo/revisiones/final.md`.
 
 ## Dependencias nuevas
-| Paquete | Licencia | Mantiene | Por qué no a mano |
-|---|---|---|---|
-| `pg` 8.23.1 | MIT | node-postgres (brianc) | El protocolo de PostgreSQL no se escribe a mano |
-| `@types/pg` (desarrollo) | MIT | DefinitelyTyped | Sus tipos |
+Ninguna.
 
 ## Para decidir (Johnny; no bloquea)
-1. **Revisar una cotización vencida o rechazada:** hoy no se permite; hay que duplicarla.
+1. **Revisar una cotización vencida o rechazada:** hoy hay que duplicarla.
 2. **Impuestos por línea:** hoy se aplican a toda la cotización.
 3. **Que un empleado cambie precios dentro de una cotización:** hoy puede, pero solo el dueño envía.

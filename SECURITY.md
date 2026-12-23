@@ -52,6 +52,13 @@ Wrong links, wrong passwords and requests are counted in the memory of each
 server process. Behind a proxy, set `CLIENT_ADDRESS_HEADER`; without it every
 visitor would share one count.
 
+After 100 wrong passwords in 15 minutes, from any addresses, an account has to
+wait too. That slows down guessing from many places, and it also means that
+somebody who insists can keep a person from signing in for a while.
+
+The public demo is static files: the security headers above belong to a real
+install, not to GitHub Pages.
+
 Sign-in is email and password only. There is no second factor and no reset by
 email: whoever runs the server changes a password with the setup command.
 
