@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { demoModel, prepareRequest, proposeDraft, SAMPLE_JOBS } from "../src/index.ts";
+import type { ListItem } from "../src/index.ts";
 import { ITEMS } from "./support.ts";
 
-const run = (job: string, locale: "en" | "es" = "en", items = ITEMS) =>
+const run = (job: string, locale: "en" | "es" = "en", items: readonly ListItem[] = ITEMS) =>
   proposeDraft(demoModel, prepareRequest({ locale, job, items, photos: [] }), new AbortController().signal);
+
+const CEILING: ListItem = { id: "00000000-0000-4000-8000-0000000000aa", name: "Paint ceiling", unit: "sq_ft", category: "Painting", description: "" };
 
 describe("the demo assistant", () => {
   it("always answers the same, for free, and says that it is a demo that sees no photos", async () => {
@@ -27,6 +30,38 @@ describe("the demo assistant", () => {
     const { proposal } = await run("Install a door", "en", doors);
     expect(proposal.lines).toMatchObject([{ item: null }]);
     expect(proposal.questions[0]).toContain("Install interior door / Install exterior door");
+  });
+
+  it.each([
+    ["Two bedrooms, 12x15 and 10x10. Paint the ceiling.", "en"],
+    ["Bedroom 12x15 and office 10x10. Paint the ceiling in both.", "en"],
+    ["Cuartos de 12x15 y 10x10. Pintar el techo.", "es"],
+  ] as const)("asks instead of using one size when several were given: %s", async (job, locale) => {
+    const { proposal } = await run(job, locale, [CEILING]);
+    expect(proposal.lines).toMatchObject([{ description: "Paint ceiling", quantityThousandths: 0, quantityCheck: "missing" }]);
+    expect(proposal.questions).toHaveLength(1);
+  });
+
+  it("keeps apart two rooms that are described one after the other", async () => {
+    const { proposal } = await run("Living room 12x15. Paint the ceiling. Kitchen 10x10. Paint the ceiling.", "en", [CEILING]);
+    expect(proposal.lines.map((line) => line.quantityThousandths)).toEqual([180_000, 100_000]);
+  });
+
+  it.each(["Install 3 or 4 toilets.", "Install 3-4 toilets.", "Install between 3 and 4 toilets.", "Instalar de 3 a 4 inodoros."])(
+    "asks how many when it was told a range: %s",
+    async (job) => {
+      const { proposal } = await run(job);
+      expect(proposal.lines).toMatchObject([{ quantityThousandths: 0, quantityCheck: "missing" }]);
+    },
+  );
+
+  it.each([
+    ["No need to paint the ceiling.", "en"],
+    ["Never mind the ceiling.", "en"],
+    ["Ya no pintar el techo.", "es"],
+    ["No pintar el techo.", "es"],
+  ] as const)("does not add work that was called off: %s", async (job, locale) => {
+    expect((await run(job, locale, [CEILING])).proposal.lines).toEqual([]);
   });
 
   it("copes with an empty list and with odd text", async () => {

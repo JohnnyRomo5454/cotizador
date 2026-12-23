@@ -91,6 +91,17 @@ describe("checking what a model answered", () => {
       expect(checkOne("Build a deck 5 x 4 m", deck)).toMatchObject({ quantityThousandths: 20_000, quantityCheck: null });
     });
 
+    it("asks to confirm several rooms counted as if all had the size of one", () => {
+      expect(checkOne("Two rooms, 12x15 and 10x10 ft, 8 ft high, paint the walls", { ...walls, count: 2 })).toMatchObject({ quantityCheck: "not_stated" });
+    });
+
+    it("does not take either end of a range for the measure", () => {
+      const amount = { ...walls, measure: "amount", length: null, width: null, height: null } as const;
+      expect(checkOne("Paint the walls, 200 to 250 sq ft", { ...amount, amount: 250 })).toMatchObject({ quantityCheck: "missing" });
+      expect(checkOne("Paint the walls, 200 sq ft to 250 sq ft", { ...amount, amount: 200 })).toMatchObject({ quantityCheck: "missing" });
+      expect(checkOne("Paint the walls, 250 sq ft", { ...amount, amount: 250 })).toMatchObject({ quantityCheck: null });
+    });
+
     it("takes hours only from hours", () => {
       const hours = { item: "i4", unit: "hour", amount: 3 } as const;
       expect(checkOne("Electrician 3 hours", { ...hours, evidence: "Electrician 3 hours" })).toMatchObject({ quantityCheck: null });

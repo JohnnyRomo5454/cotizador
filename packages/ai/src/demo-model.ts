@@ -1,6 +1,6 @@
 import type { Locale, Unit } from "@ai-quotes/domain";
 import { ACTION_WORDS, FILLER, NEGATION, NOT_WORK, THING_WORDS } from "./demo-words.ts";
-import { plainText, statedNumbers, type NumberTag } from "./measures-in-text.ts";
+import { hasSeveralSizes, plainText, statedNumbers, statedSides, type NumberTag } from "./measures-in-text.ts";
 import type { CatalogEntry, DraftModel, DraftRequest, RawLine, RawProposal } from "./model.ts";
 
 /** What a clause or a price list item is about. */
@@ -12,7 +12,6 @@ interface Ideas {
 }
 
 const HEIGHT = /(?:(?:techos?|ceilings?|paredes|walls?)(?: (?:de|a|are|is))? )?(\d+(?:[.,]\d+)?) ?(?:-? ?(?:ft|feet|foot|pies?|m|metros?|') ?)(?:de (?:alto|altura)|high|tall|(?:high )?ceilings?)\b|(?:techos?|ceilings?)(?: (?:de|a|are|is|at))+ (\d+(?:[.,]\d+)?) ?(?:ft|feet|foot|pies?|m|metros?|')/u;
-const ROOM = /(\d+(?: \d+\/\d+|[.,]\d+)?) ?(?:ft|feet|foot|pies?|m|metros?|')? ?(?:x|by|por) ?(\d+(?: \d+\/\d+|[.,]\d+)?)(?: ?(?:ft|feet|foot|pies?|m|metros?|')?(?: ?(?:x|by) ?(\d+(?:[.,]\d+)?))?)/u;
 const SEVERAL_ROOMS = /(\d+) (?:\p{L}+ )?(?:bedrooms|rooms|bathrooms|offices|cuartos|habitaciones|recamaras|banos|oficinas)\b/u;
 
 function ideasOf(plain: string): Ideas {
@@ -93,8 +92,8 @@ function toNumber(text: string): number {
 }
 
 function readRoom(plain: string): Room | null {
-  const sides = ROOM.exec(plain);
-  if (sides === null) return null;
+  const [sides] = statedSides(plain);
+  if (sides === undefined) return null;
   const high = HEIGHT.exec(plain);
   const height = high?.[1] ?? high?.[2] ?? sides[3];
   const several = SEVERAL_ROOMS.exec(plain);
@@ -107,9 +106,9 @@ function readRoom(plain: string): Room | null {
   };
 }
 
-/** Between two pieces of work, but not inside "1,200", "two and a half" or "the ceiling, 150 sq ft". */
+/** Between two pieces of work, but not inside "1,200", "between 3 and 4", "two and a half" or "the ceiling, 150 sq ft". */
 const BETWEEN_WORK =
-  /,(?!\d{3}\b)(?!\s*(?:(?:about|around|unos|como)\s+)?\d[\d.,]*\s*(?:(?:x|by|por)\s*\d|(?:sq|square|linear|lf|ft|feet|pies|hours?|horas?|m2|metros)\b))|\s+(?:and|y|e|then|luego|plus)\s+(?!(?:a half|medi[ao])\b)|[.;:!?](?!\d)/iu;
+  /,(?!\d{3}\b)(?!\s*(?:(?:about|around|unos|como)\s+)?\d[\d.,]*\s*(?:(?:x|by|por)\s*\d|(?:sq|square|linear|lf|ft|feet|pies|hours?|horas?|m2|metros)\b))|(?<!\b(?:between|entre)\s+\d[\d.,]*)\s+(?:and|y|e|then|luego|plus)\s+(?!(?:a half|medi[ao])\b)|[.;:!?](?!\d)/iu;
 
 /** Sentences, then the separate pieces of work in each one. */
 function splitWork(job: string): { readonly sentence: string; readonly clauses: readonly string[] }[] {
@@ -140,14 +139,14 @@ function coversRoom(item: Ideas): boolean {
 
 function measureFor(item: Ideas, unit: Unit, plain: string, room: Room | null): Measured {
   if (unit === "lump_sum") return { ...NO_MEASURE, unit, measure: "amount", amount: 1 };
-  const isSide = ROOM.test(plain);
+  const isSide = statedSides(plain).length > 0;
   const numbers = statedNumbers(plain);
   const stated = numbers.find(({ tag }) => tag === TAG_OF[unit] && !(isSide && unit !== "hour"));
   if (stated !== undefined) return { ...NO_MEASURE, unit, measure: "amount", amount: stated.thousandths / 1_000 };
   if (unit === "each") {
     // "The doors" may be any number of them.
     const several = /\b(?:all|todos|todas|\p{L}{3,}(?:doors|windows|lights|outlets|cabinets)|doors|windows|lights|outlets|cabinets|holes|puertas|ventanas|luces|enchufes|gabinetes|agujeros)\b/u.test(plain);
-    return several ? { ...NO_MEASURE, unit } : { ...NO_MEASURE, unit, measure: "amount", amount: 1 };
+    return several || numbers.some(({ tag }) => tag === "range") ? { ...NO_MEASURE, unit } : { ...NO_MEASURE, unit, measure: "amount", amount: 1 };
   }
   if (unit === "hour" || room === null) return { ...NO_MEASURE, unit };
   const sides = { ...NO_MEASURE, length: room.length, width: room.width, count: room.count };
@@ -174,7 +173,9 @@ function propose({ job, locale, catalog }: DraftRequest): RawProposal {
   let room: Room | null = null;
   let area: number | null = null;
   for (const { sentence, clauses } of splitWork(job)) {
-    room = readRoom(plainText(sentence)) ?? room;
+    const all = plainText(sentence);
+    // "Bedroom 12x15 and office 10x10, carpet in both": the demo does not add rooms up, it asks.
+    room = hasSeveralSizes(all) ? null : (readRoom(all) ?? room);
     let actions: ReadonlySet<string> = new Set();
     for (const clause of clauses) {
       const plain = plainText(clause);
@@ -204,14 +205,15 @@ function propose({ job, locale, catalog }: DraftRequest): RawProposal {
       }
       // Remarks with no action, such as "the kitchen floor is uneven", are not orders.
       if (actions.size === 0 && best.score < 1.5) continue;
-      const measured = measureFor(best.ideas, best.entry.unit, plain, room);
+      const own = hasSeveralSizes(plain) ? null : (statedSides(plain).length > 0 ? readRoom(plain) : room);
+      const measured = measureFor(best.ideas, best.entry.unit, plain, own);
       const { unit } = best.entry;
       if (measured.measure === "amount" && (unit === "sq_ft" || unit === "sq_m")) area = measured.amount;
       // "Wallpaper gone, 200 sq ft, then paint those walls": the same surface.
       const isSame = measured.measure === "not_stated" && area !== null && /\b(?:those|same|esas|esos|mismas?|mismos?)\b/u.test(plain);
       const final: Measured = isSame ? { ...NO_MEASURE, unit, measure: "amount", amount: area } : measured;
       add(clause, best.entry, final);
-      if (final.measure === "not_stated") questions.push((unit === "each" ? t.count : t.size)(best.entry.name));
+      if (final.measure === "not_stated" || final.unit !== unit) questions.push((unit === "each" ? t.count : t.size)(best.entry.name));
       if (final.measure === "walls" && final.height === null) questions.push(t.height);
     }
   }

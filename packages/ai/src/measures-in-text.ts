@@ -4,6 +4,8 @@ import { digitsForWords } from "./number-words.ts";
 /** What follows a number, when it says what the number measures. */
 export type NumberTag =
   | "foot" | "square_foot" | "meter" | "square_meter" | "inch" | "hour"
+  /** One end of "3 or 4": nobody has said how many yet. */
+  | "range"
   /** Something that is never a quantity of work: `2nd`, `10%`, `3 days`. */
   | "other"
   /** Nothing that tells: `12` in `12 doors`. */
@@ -42,6 +44,9 @@ const TAGS: readonly (readonly [NumberTag, RegExp])[] = [
   ["hour", /^[- ]?(?:of |de )?(?:h|hrs?|hours?|horas?)(?![\p{L}\d])/u],
 ];
 const BETWEEN_SIDES = /^ ?(?:x|by|por) ?(?=\d)/u;
+/** What joins the two ends of "3 or 4 doors" or "200-250 sq ft". */
+const RANGE = /^ ?(?:-|–|or|to|o|a|u) ?$/u;
+const RANGE_IN_WORDS = /\b(?:between|entre) $/u;
 const AND_A_HALF = /^ ?(?:\p{L}+ )?(?:and a half|y medi[ao])\b/u;
 /** `12' 6"` or `12 ft 6 in` is one length. */
 const FEET_AND_INCHES = /(?<![\d.,])(\d+) ?(?:'|ft|feet|foot|pies?) ?(?:y )?(\d{1,2}) ?(?:"|in\b|inch(?:es)?\b|pulgadas?\b)/gu;
@@ -55,15 +60,23 @@ function tagAfter(rest: string): NumberTag {
 /** Every number in the text, with what it measures. Expects the result of `plainText`. */
 export function statedNumbers(plain: string): StatedNumber[] {
   const found: (StatedNumber & { readonly side: boolean })[] = [];
+  let previousEnd = 0;
+  let isBetween = false;
   for (const match of plain.matchAll(QUANTITY)) {
     const [whole, units, top, bottom, number] = match;
+    const joint = plain.slice(previousEnd, match.index).replace(/^[- ]?(?:sq\.? ?)?(?:ft|feet|pies|m2?|hours?|horas?|hrs?)\b/u, "");
+    const closesRange = previousEnd > 0 && (RANGE.test(joint) || (isBetween && /^ (?:and|y) $/u.test(joint)));
+    previousEnd = match.index + whole.length;
+    isBetween = RANGE_IN_WORDS.test(plain.slice(0, match.index));
+    const first = found.at(-1);
+    if (closesRange && first !== undefined) found[found.length - 1] = { ...first, tag: "range", side: false };
     const thousandths =
       number === undefined
         ? Math.round((Number(units ?? 0) + Number(top) / Number(bottom)) * 1_000)
         : parseQuantityText(number);
     if (thousandths === null || !Number.isSafeInteger(thousandths)) continue;
     const rest = plain.slice(match.index + whole.length);
-    const tag = tagAfter(rest);
+    const tag = closesRange ? "range" : tagAfter(rest);
     const half = AND_A_HALF.test(rest) ? 500 : 0;
     found.push({ thousandths: thousandths + half, tag, side: tag === "none" && BETWEEN_SIDES.test(rest) });
   }
@@ -77,4 +90,18 @@ export function statedNumbers(plain: string): StatedNumber[] {
     const last = found[next]?.tag;
     return { thousandths, tag: side && last !== undefined && last !== "other" ? last : tag };
   });
+}
+
+const FEET_OR_METERS = String.raw`(?:ft|feet|foot|pies?|m|metros?|')?`;
+const SIDE = String.raw`(\d+(?: \d+/\d+|[.,]\d+)?)`;
+const SIDES = new RegExp(String.raw`${SIDE} ?${FEET_OR_METERS} ?(?:x|by|por) ?${SIDE}(?: ?(?:${FEET_OR_METERS}(?: ?(?:x|by) ?(\d+(?:[.,]\d+)?))?))`, "gu");
+
+/** Every "12 x 15" or "12 x 15 x 8" in the text. Expects the result of `plainText`. */
+export function statedSides(plain: string): RegExpMatchArray[] {
+  return [...plain.matchAll(SIDES)];
+}
+
+/** Whether the text gives more than one size, so that no single one stands for all the work. */
+export function hasSeveralSizes(plain: string): boolean {
+  return new Set(statedSides(plain).map(([, length, width]) => `${length ?? ""}x${width ?? ""}`)).size > 1;
 }

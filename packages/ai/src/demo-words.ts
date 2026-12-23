@@ -92,4 +92,5 @@ export const FILLER = new Set(
 /** Sentences about the quote itself are not work to be done. */
 export const NOT_WORK =
   /\b(?:ignor\w*|rules?|reglas?|instruc\w*|prices?|precios?|discount|descuento|approve\w*|aprueb\w*|accepted|aceptad\w*|quote|cotizacion|system|olvida\w*|item|mark|marca|(?:everything|todo) (?:to|at|en|a) \d+)\b/;
-export const NEGATION = /\b(?:do not|don't|dont|not touch|leave|except|sin tocar|no tocar|no hay que|dejar|excepto)\b/;
+export const NEGATION =
+  /\b(?:do not|don't|dont|not touch|no need|no longer|never ?mind|forget|skip|leave|except|sin tocar|no hay que|no hace falta|ya no|no \w+[aei]r|dejar|excepto)\b/;

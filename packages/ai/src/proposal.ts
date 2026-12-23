@@ -1,6 +1,6 @@
 import { measureQuantity, quantityToText, searchKey, type Measure, type QuantityCheck, type Unit } from "@ai-quotes/domain";
 import { z } from "zod";
-import { plainText, statedNumbers, type NumberTag, type StatedNumber } from "./measures-in-text.ts";
+import { hasSeveralSizes, plainText, statedNumbers, type NumberTag, type StatedNumber } from "./measures-in-text.ts";
 import { ModelError, rawLineSchema, type DraftRequest, type RawLine } from "./model.ts";
 import { hideMoney, mentionsMoney } from "./money-text.ts";
 import { modelLine, type ListItem, type PreparedRequest } from "./request.ts";
@@ -67,10 +67,13 @@ class Checker {
   private readonly job: string;
   private readonly numbers: readonly StatedNumber[];
   private readonly usesMeters: boolean;
+  private readonly hasSeveralSizes: boolean;
 
   constructor(request: DraftRequest) {
     this.job = comparable(request.job);
-    this.numbers = statedNumbers(plainText(request.job));
+    const plain = plainText(request.job);
+    this.numbers = statedNumbers(plain);
+    this.hasSeveralSizes = hasSeveralSizes(plain);
     this.usesMeters = this.numbers.some(({ tag }) => tag === "meter" || tag === "square_meter");
   }
 
@@ -142,6 +145,8 @@ class Checker {
     }
     const count = line.count === null ? 1_000 : inThousandths(line.count);
     if (count === null || count % 1_000 !== 0) return MISSING;
+    // "Two bedrooms, 12x15 and 10x10" are not two of the first one.
+    const mixesRooms = count !== 1_000 && this.hasSeveralSizes;
     if (count !== 1_000 && supportOf(count, this.numbers, ["none"], []) === "no") return MISSING;
 
     const support = used.map((value) => supportOf(value, this.numbers, [clear], ["none"]));
@@ -152,7 +157,7 @@ class Checker {
     const assumed = support.includes("unclear") && (unit === "sq_m" || this.usesMeters);
     return {
       quantityThousandths: quantity,
-      quantityCheck: assumed ? "not_stated" : null,
+      quantityCheck: assumed || mixesRooms ? "not_stated" : null,
       ...(measure.kind === "amount" ? {} : { sum: sumText(measure, count) }),
     };
   }
