@@ -164,6 +164,7 @@ export function createApi(send: Send, token: () => string | null, onSignedOut: (
   const { get, json, bytes, none } = createClient(send, token, onSignedOut);
   return {
     signIn: (role: Role) => json<SignedIn>("POST", "/session/demo", { role }),
+    signInWithPassword: (email: string, password: string) => json<SignedIn>("POST", "/session", { email, password }),
     session: () => get<{ user: User }>("/session"),
     signOut: () => none("DELETE", "/session"),
 

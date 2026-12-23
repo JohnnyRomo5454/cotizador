@@ -14,9 +14,10 @@ import { fromPglite } from "./pglite.ts";
  * code, so repositories never branch on error codes.
  *
  * @param databaseWorker a module worker whose script calls `serveSharedPglite`.
+ * @param dataDir `idb://name`, or `memory://name` when the browser cannot store anything.
  */
-export async function openSharedPglite(databaseWorker: Worker, name: string): Promise<Database> {
-  return fromPglite(await PGliteWorker.create(databaseWorker, { dataDir: `idb://${name}` }));
+export async function openSharedPglite(databaseWorker: Worker, dataDir: string): Promise<Database> {
+  return fromPglite(await PGliteWorker.create(databaseWorker, { dataDir }));
 }
 
 /**
@@ -35,14 +36,25 @@ class SavesOnCommit extends PGlite {
  *
  * @param prepare runs before any tab is served, for migrations and sample
  * data. It talks to PostgreSQL directly, which is far quicker than from a tab.
+ * @param onFailure told when the database cannot be opened or prepared. The
+ * tabs that are waiting for it would otherwise wait for ever.
  */
-export function serveSharedPglite(prepare: (database: Database) => Promise<void>): void {
+export function serveSharedPglite(
+  prepare: (database: Database) => Promise<void>,
+  onFailure: (dataDir: string) => void = () => undefined,
+): void {
   void worker({
     init: async (options) => {
-      const database = new SavesOnCommit(options.dataDir ?? "memory://");
-      await database.waitReady;
-      await prepare(fromPglite(database));
-      return database;
+      const dataDir = options.dataDir ?? "memory://";
+      try {
+        const database = new SavesOnCommit(dataDir);
+        await database.waitReady;
+        await prepare(fromPglite(database));
+        return database;
+      } catch (error) {
+        onFailure(dataDir);
+        throw error;
+      }
     },
   });
 }

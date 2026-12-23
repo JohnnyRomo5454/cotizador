@@ -22,7 +22,8 @@ import { QuoteDocument } from "../ui/QuoteDocument.tsx";
 import { SignatureImage, SignaturePad } from "../ui/Signature.tsx";
 
 /** What the customer opens from the link. It speaks the language of the quote. */
-export function PublicQuote({ send, token, fallbackLocale }: { send: Send; token: string; fallbackLocale: Locale }) {
+export function PublicQuote(props: { send: Send; token: string; fallbackLocale: Locale; local: boolean }) {
+  const { send, token, fallbackLocale, local } = props;
   const api = useMemo(() => createCustomerApi(send, token), [send, token]);
   const loaded = useResource(token, () => api.quote());
   const [answered, setAnswered] = useState<Quote | null>(null);
@@ -42,11 +43,13 @@ export function PublicQuote({ send, token, fallbackLocale }: { send: Send; token
   return (
     <TextContext value={{ t, locale }}>
       <main className="public">
-        <p className="notice demo-note">
-          {t.customerPage.demo} <a href="#/">{t.customerPage.back}</a>
-        </p>
+        {local && (
+          <p className="notice demo-note">
+            {t.customerPage.demo} <a href="#/">{t.customerPage.back}</a>
+          </p>
+        )}
         {loaded.error !== null ? (
-          <Unavailable code={loaded.error} onRetry={loaded.reload} />
+          <Unavailable code={loaded.error} local={local} onRetry={loaded.reload} />
         ) : quote === undefined ? (
           <p className="state" role="status">
             {t.customerPage.loading}
@@ -59,7 +62,7 @@ export function PublicQuote({ send, token, fallbackLocale }: { send: Send; token
   );
 }
 
-function Unavailable({ code, onRetry }: { code: string; onRetry: () => void }) {
+function Unavailable({ code, local, onRetry }: { code: string; local: boolean; onRetry: () => void }) {
   const { t } = useTexts();
   useEffect(() => {
     document.title = `${t.customerPage.unavailableTitle} · AI Quotes`;
@@ -78,7 +81,7 @@ function Unavailable({ code, onRetry }: { code: string; onRetry: () => void }) {
     <section className="card">
       <h1>{t.customerPage.unavailableTitle}</h1>
       <p>{t.customerPage.unavailable}</p>
-      <p className="hint">{t.customerPage.unavailableDemo}</p>
+      {local && <p className="hint">{t.customerPage.unavailableDemo}</p>}
     </section>
   );
 }

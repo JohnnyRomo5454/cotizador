@@ -32,7 +32,7 @@ function render(results: readonly CheckResult[]): void {
 
 async function startBackends(): Promise<[Backend, Backend]> {
   const database = createTenantDatabase(
-    await openSharedPglite(new DatabaseWorker(), "ai-quotes-preview"),
+    await openSharedPglite(new DatabaseWorker(), "idb://ai-quotes-preview"),
   );
   const start = (tenantId: typeof DEMO_TENANT_ID): Backend => {
     const app = createApp({

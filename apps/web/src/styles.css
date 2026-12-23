@@ -1198,6 +1198,40 @@ img.logo {
   border-radius: 0.5rem;
 }
 
+/* Says what this is without taking the place of the screen. */
+.demo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5rem;
+  margin-bottom: 1rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface-2);
+}
+
+.demo-bar p {
+  margin: 0;
+  margin-right: auto;
+  color: var(--muted);
+}
+
+.demo-bar .notice {
+  flex-basis: 100%;
+  margin: 0.25rem 0 0.5rem;
+}
+
+.tour {
+  border-color: var(--accent);
+  border-width: 2px;
+  border-style: solid;
+}
+
+.tour h2 {
+  margin-top: 0;
+}
+
 main.public {
   max-width: 46rem;
   padding-bottom: 3rem;

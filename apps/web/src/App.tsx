@@ -1,10 +1,11 @@
-import { roleSchema, type Locale, type Role } from "@ai-quotes/domain";
+import { roleSchema, type Locale } from "@ai-quotes/domain";
 import type { User } from "@ai-quotes/db";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
-import { ApiFailure, createApi } from "./api.ts";
-import { startBackend, type Send } from "./backend.ts";
+import { ApiFailure, createApi, type Api, type SignedIn } from "./api.ts";
+import { backendKind, startBackend, type Backend, type Send } from "./backend.ts";
 import { AppContext, TextContext, useApp } from "./context.ts";
+import { resetDemo } from "./demo-storage.ts";
 import { dictionaries } from "./i18n/index.ts";
 import { applyPreferences, initialLocale, initialTheme, readStored, writeStored } from "./preferences.ts";
 import { navigate, useRoute, type Route } from "./router.ts";
@@ -17,21 +18,27 @@ import { PublicQuote } from "./screens/PublicQuote.tsx";
 import { Quote } from "./screens/Quote.tsx";
 import { Quotes } from "./screens/Quotes.tsx";
 import { Settings } from "./screens/Settings.tsx";
+import { DemoBar } from "./ui/DemoBar.tsx";
+import { Tour } from "./ui/Tour.tsx";
 
 const SESSION_KEY = "ai-quotes.session";
 const sessionSchema = z.object({ token: z.string(), role: roleSchema });
 type Stored = z.infer<typeof sessionSchema>;
 
 // Started once per visit, however many times React mounts the app.
-let starting: Promise<Send> | null = null;
+let starting: Promise<Backend> | null = null;
+const start = () => (starting ??= startBackend());
 
 export function App() {
-  const [send, setSend] = useState<Send | null>(null);
+  const [kind] = useState(backendKind);
+  const [backend, setBackend] = useState<Backend | null>(null);
   const [failed, setFailed] = useState(false);
-  const [user, setUser] = useState<User | null | undefined>(undefined);
+  const session = useRef<Stored | null>(readStored(SESSION_KEY, sessionSchema));
+  // Without a session there is nothing to check, so the first screen need not wait for the backend.
+  const [user, setUser] = useState<User | null | undefined>(() => (session.current === null ? null : undefined));
   const [locale, setLocale] = useState<Locale>(initialLocale);
   const [theme, setTheme] = useState(initialTheme);
-  const session = useRef<Stored | null>(readStored(SESSION_KEY, sessionSchema));
+  const [tour, setTour] = useState<number | null>(null);
   const t = dictionaries[locale];
   const route = useRoute();
   const isPublic = route.name === "public";
@@ -42,40 +49,30 @@ export function App() {
   }, [locale, theme, isPublic]);
 
   useEffect(() => {
-    starting ??= startBackend();
-    starting.then(
-      (started) => {
-        setSend(() => started);
-      },
-      () => {
-        console.error("The demo backend did not start.");
-        setFailed(true);
-      },
-    );
+    start().then(setBackend, () => {
+      console.error("The app did not start.");
+      setFailed(true);
+    });
   }, []);
 
-  const api = useMemo(
-    () =>
-      send === null
-        ? null
-        : createApi(
-            send,
-            () => session.current?.token ?? null,
-            () => {
-              session.current = null;
-              writeStored(SESSION_KEY, null);
-              setUser(null);
-            },
-          ),
-    [send],
+  const client = useCallback(
+    (send: Send): Api =>
+      createApi(
+        send,
+        () => session.current?.token ?? null,
+        () => {
+          session.current = null;
+          writeStored(SESSION_KEY, null);
+          setUser(null);
+          setTour(null);
+        },
+      ),
+    [],
   );
+  const api = useMemo(() => (backend === null ? null : client(backend.send)), [backend, client]);
 
   useEffect(() => {
-    if (api === null) return;
-    if (session.current === null) {
-      setUser(null);
-      return;
-    }
+    if (api === null || session.current === null) return;
     api.session().then(
       ({ user: found }) => {
         setUser(found);
@@ -90,53 +87,85 @@ export function App() {
   if (failed) {
     return (
       <main className="centered">
-        <h1>{t.start.failedTitle}</h1>
-        <p>{t.start.failed}</p>
-        <button
-          type="button"
-          onClick={() => {
-            location.reload();
-          }}
-        >
-          {t.common.retry}
-        </button>
-      </main>
-    );
-  }
-  if (send !== null && route.name === "public") {
-    return <PublicQuote key={route.token} send={send} token={route.token} fallbackLocale={locale} />;
-  }
-  if (api === null || user === undefined) {
-    return (
-      <main className="centered" aria-busy="true">
-        <div className="spinner" aria-hidden="true" />
-        <p role="status">{t.start.loading}</p>
+        <h1>{kind === "browser" ? t.start.failedTitle : t.start.failedServerTitle}</h1>
+        <p>{kind === "browser" ? t.start.failed : t.start.failedServer}</p>
+        <div className="actions">
+          <button
+            type="button"
+            onClick={() => {
+              location.reload();
+            }}
+          >
+            {t.common.retry}
+          </button>
+          {kind === "browser" && (
+            <button type="button" onClick={resetDemo}>
+              {t.demo.reset}
+            </button>
+          )}
+        </div>
       </main>
     );
   }
 
-  const enter = async (role: Role) => {
-    const signedIn = await api.signIn(role);
-    session.current = { token: signedIn.token, role };
+  const loading = (
+    <main className="centered" aria-busy="true">
+      <div className="spinner" aria-hidden="true" />
+      <p role="status">{kind === "browser" ? t.entry.preparing : t.common.loading}</p>
+    </main>
+  );
+  const local = kind === "browser";
+  if (route.name === "public") {
+    if (backend === null) return loading;
+    return <PublicQuote key={route.token} send={backend.send} token={route.token} fallbackLocale={locale} local={local} />;
+  }
+  // A real install has to say how people get in before the first screen can be drawn.
+  if (user === undefined || (backend === null && !local)) return loading;
+
+  const enterWith = async (request: (client: Api) => Promise<SignedIn>) => {
+    const signedIn = await request(client((await start()).send));
+    session.current = { token: signedIn.token, role: signedIn.user.role };
     writeStored(SESSION_KEY, session.current);
     setUser(signedIn.user);
   };
 
-  if (user === null) return <Entry t={t} locale={locale} setLocale={setLocale} enter={enter} />;
+  if (user === null) {
+    return (
+      <Entry
+        t={t}
+        locale={locale}
+        setLocale={setLocale}
+        demo={backend?.demo ?? local}
+        forgets={backend?.forgets ?? false}
+        enter={async (role, withTour) => {
+          await enterWith((fresh) => fresh.signIn(role));
+          setTour(withTour ? 0 : null);
+          navigate("/");
+        }}
+        signIn={
+          backend?.password === true
+            ? (email, password) => enterWith((fresh) => fresh.signInWithPassword(email, password))
+            : null
+        }
+      />
+    );
+  }
+  if (api === null || backend === null) return loading;
 
   const signOut = () => {
     void api.signOut().finally(() => {
       session.current = null;
       writeStored(SESSION_KEY, null);
       navigate("/");
+      setTour(null);
       setUser(null);
     });
   };
 
   return (
-    <AppContext value={{ api, user, t, locale, theme, setLocale, setTheme, signOut }}>
+    <AppContext value={{ api, user, t, locale, theme, setLocale, setTheme, signOut, demo: backend.demo, local }}>
       <TextContext value={{ t, locale }}>
-        {route.name !== "public" && <Shell route={route} />}
+        <Shell route={route} forgets={backend.forgets} tour={tour} setTour={setTour} />
       </TextContext>
     </AppContext>
   );
@@ -176,8 +205,16 @@ function Screen({ route }: { route: SignedInRoute }) {
   }
 }
 
-function Shell({ route }: { route: SignedInRoute }) {
-  const { t } = useApp();
+interface ShellProps {
+  readonly route: SignedInRoute;
+  readonly forgets: boolean;
+  /** The step of the guided tour on screen, or `null`. */
+  readonly tour: number | null;
+  readonly setTour: (step: number | null) => void;
+}
+
+function Shell({ route, forgets, tour, setTour }: ShellProps) {
+  const { t, demo, user } = useApp();
   const main = useRef<HTMLElement>(null);
   const current = sectionOf(route);
   useEffect(() => {
@@ -210,6 +247,29 @@ function Shell({ route }: { route: SignedInRoute }) {
         </ul>
       </nav>
       <main ref={main} tabIndex={-1}>
+        {demo && (
+          <DemoBar
+            forgets={forgets}
+            // The tour ends with sending, which only the owner does.
+            onTour={
+              user.role === "owner"
+                ? () => {
+                    setTour(0);
+                    navigate("/");
+                  }
+                : null
+            }
+          />
+        )}
+        {tour !== null && (
+          <Tour
+            step={tour}
+            onStep={setTour}
+            onClose={() => {
+              setTour(null);
+            }}
+          />
+        )}
         <Screen route={route} />
       </main>
     </div>

@@ -127,7 +127,7 @@ function Acceptance({ quote }: { quote: QuoteView }) {
 }
 
 function Links({ quote, freshLink, onChanged }: { quote: QuoteView; freshLink: string | null; onChanged: () => void }) {
-  const { api, t, locale } = useApp();
+  const { api, t, locale, local } = useApp();
   const s = t.sending;
   const sending = useResource(quote.id, () => api.sending(quote.id));
   const [url, setUrl] = useState(freshLink);
@@ -196,7 +196,7 @@ function Links({ quote, freshLink, onChanged }: { quote: QuoteView; freshLink: s
       <Loaded resource={sending}>
         {({ openLinks, mail, email }) => (
           <>
-            {email === "demo" && <p className="hint">{s.demoLink}</p>}
+            {local && <p className="hint">{s.demoLink}</p>}
             <p data-testid="open-links">{s.working(openLinks)}</p>
             {mail.length > 0 && (
               <ul className="calls">

@@ -14,6 +14,10 @@ export interface AppState {
   readonly setLocale: (locale: Locale) => void;
   readonly setTheme: (theme: Theme) => void;
   readonly signOut: () => void;
+  /** Sample data that anyone may enter. */
+  readonly demo: boolean;
+  /** The demo runs inside this browser, so links only work here. */
+  readonly local: boolean;
 }
 
 /** The words of the screen. The customer's page has them without the rest of the app. */

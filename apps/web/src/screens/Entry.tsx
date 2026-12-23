@@ -1,61 +1,115 @@
 import type { Locale, Role } from "@ai-quotes/domain";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { errorText, type Dictionary } from "../i18n/index.ts";
+import { TextContext } from "../context.ts";
+import { TextField } from "../ui/components.tsx";
 import { useAction } from "../ui/hooks.ts";
 
 interface Props {
   readonly t: Dictionary;
   readonly locale: Locale;
   readonly setLocale: (locale: Locale) => void;
-  readonly enter: (role: Role) => Promise<void>;
+  /** Anyone may enter the sample company. */
+  readonly demo: boolean;
+  /** The demo of this browser cannot save anything. */
+  readonly forgets: boolean;
+  readonly enter: (role: Role, tour: boolean) => Promise<void>;
+  /** `null` where accounts with a password do not exist. */
+  readonly signIn: ((email: string, password: string) => Promise<void>) | null;
 }
 
-export function Entry({ t, locale, setLocale, enter }: Props) {
+export function Entry({ t, locale, setLocale, demo, forgets, enter, signIn }: Props) {
   const { busy, error, run } = useAction();
   useEffect(() => {
     document.title = t.appName;
   }, [t]);
-  const option = (role: Role, label: string, hint: string, primary: boolean) => (
+  const option = (name: string, label: string, hint: string, primary: boolean, action: () => Promise<void>) => (
     <div className="entry-option">
       <button
         type="button"
         className={primary ? "primary" : undefined}
         disabled={busy}
-        aria-describedby={`hint-${role}`}
+        aria-describedby={`hint-${name}`}
         onClick={() => {
-          run(() => enter(role));
+          run(action);
         }}
       >
         {label}
       </button>
-      <p className="hint" id={`hint-${role}`}>
+      <p className="hint" id={`hint-${name}`}>
         {hint}
       </p>
     </div>
   );
   return (
-    <main className="entry">
-      <p className="brand">{t.appName}</p>
-      <h1>{t.entry.title}</h1>
-      <p className="lead">{t.entry.lead}</p>
-      {option("owner", t.entry.owner, t.entry.ownerHint, true)}
-      {option("employee", t.entry.employee, t.entry.employeeHint, false)}
-      {error !== null && (
-        <p className="notice danger" role="alert">
-          {errorText(t, error)}
-        </p>
-      )}
-      <p className="notice">{t.entry.demo}</p>
-      <button
-        type="button"
-        className="quiet"
-        lang={locale === "en" ? "es" : "en"}
-        onClick={() => {
-          setLocale(locale === "en" ? "es" : "en");
-        }}
-      >
-        {locale === "en" ? "Español" : "English"}
-      </button>
-    </main>
+    <TextContext value={{ t, locale }}>
+      <main className="entry">
+        <p className="brand">{t.appName}</p>
+        <h1>{demo ? t.entry.title : t.entry.signInTitle}</h1>
+        {demo && (
+          <>
+            <p className="lead">{t.entry.lead}</p>
+            {option("owner", t.entry.owner, t.entry.ownerHint, true, () => enter("owner", false))}
+            {option("employee", t.entry.employee, t.entry.employeeHint, false, () => enter("employee", false))}
+            {option("tour", t.entry.tour, t.entry.tourHint, false, () => enter("owner", true))}
+          </>
+        )}
+        {signIn !== null && <SignIn t={t} busy={busy} onSubmit={(email, password) => {
+          run(() => signIn(email, password));
+        }} />}
+        {busy && demo && (
+          <p className="hint" role="status">
+            {t.entry.preparing}
+          </p>
+        )}
+        {error !== null && (
+          <p className="notice danger" role="alert">
+            {errorText(t, error)}
+          </p>
+        )}
+        {demo && <p className="notice">{t.entry.demo}</p>}
+        {forgets && <p className="notice warn">{t.demo.forgets}</p>}
+        <button
+          type="button"
+          className="quiet"
+          lang={locale === "en" ? "es" : "en"}
+          onClick={() => {
+            setLocale(locale === "en" ? "es" : "en");
+          }}
+        >
+          {locale === "en" ? "Español" : "English"}
+        </button>
+      </main>
+    </TextContext>
+  );
+}
+
+function SignIn({ t, busy, onSubmit }: { t: Dictionary; busy: boolean; onSubmit: (email: string, password: string) => void }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  return (
+    <form
+      className="card"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit(email, password);
+      }}
+    >
+      <TextField label={t.entry.email} type="email" autoComplete="username" required value={email} onValue={setEmail} />
+      <TextField
+        label={t.entry.password}
+        type="password"
+        autoComplete="current-password"
+        required
+        value={password}
+        onValue={setPassword}
+      />
+      <div className="actions">
+        <button type="submit" className="primary" disabled={busy}>
+          {t.entry.signIn}
+        </button>
+      </div>
+      <p className="hint">{t.entry.signInHint}</p>
+    </form>
   );
 }

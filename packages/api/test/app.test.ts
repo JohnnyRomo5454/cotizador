@@ -290,7 +290,7 @@ const ROUTES: readonly RouteCase[] = [
 
 /** Tested on their own: the first ones below, and the customer's in public.test.ts. */
 const PUBLIC_ROUTES = [
-  "GET /health", "POST /session/demo",
+  "GET /health", "POST /session/demo", "POST /session", "GET /session/options",
   "GET /public/quote", "GET /public/quote/logo", "POST /public/quote/pdf", "POST /public/quote/view",
   "POST /public/quote/total", "POST /public/quote/accept", "POST /public/quote/decline", "POST /public/quote/questions",
 ];
