@@ -119,6 +119,10 @@ for (const viewport of VIEWPORTS) {
       await page.getByLabel("Add Hang a porch swing").check();
       await expect(customerTotal(page)).not.toHaveText(offered);
       const chosen = await customerTotal(page).innerText();
+      // Printed before accepting, it already has what is ticked.
+      const considered = (await download(page)).split("\n");
+      for (const amount of await amounts(page)) expect(considered).toContain(amount);
+      expect(considered).toContain("Added");
       await page.getByLabel("Your full name").fill("Jordan Blake");
       await page.getByRole("button", { name: `Accept for ${chosen}` }).click();
       await expect(state(page)).toHaveAttribute("data-state", "accepted");

@@ -120,9 +120,11 @@ export function publicRoutes(deps: AppDependencies) {
     return imageResponse(bytes, logo.type);
   });
 
-  routes.get("/pdf", async (c) => {
+  // Prints the total on screen, so it needs to know which optional items are ticked there.
+  routes.post("/pdf", async (c) => {
+    const { chosenLineIds } = await readBody(c, choiceSchema, PUBLIC_BODY_LIMIT);
     const quote = await visit(c, (tx, { link }) => getQuote(tx, link.quoteId, link.version));
-    const { bytes, name } = await printQuote(deps, quote);
+    const { bytes, name } = await printQuote(deps, quote, chosenLineIds);
     return pdfResponse(bytes, name);
   });
 

@@ -51,8 +51,17 @@ export async function sentVersion(quote: Quote) {
   };
 }
 
-export async function printQuote(deps: AppDependencies, quote: Quote): Promise<{ bytes: Uint8Array; name: string }> {
-  const { document, fingerprint, timeZone, logo } = await sentVersion(quote);
+/**
+ * @param trial Optional items someone is considering. Once the quote is accepted, only what was accepted counts.
+ * @throws {UnknownOptionError} when one of them is not an optional item of the quote.
+ */
+export async function printQuote(
+  deps: AppDependencies,
+  quote: Quote,
+  trial: readonly string[] = [],
+): Promise<{ bytes: Uint8Array; name: string }> {
+  const { source, document: sent, fingerprint, timeZone, logo } = await sentVersion(quote);
+  const document = quote.acceptance === null ? customerDocument(source, trial) : sent;
   const picture = logo === null ? null : await deps.files.get(logo.key);
   const bytes = await deps.renderPdf({
     document,

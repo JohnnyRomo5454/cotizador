@@ -35,17 +35,18 @@ Dependency rule: `domain` ← `db`, `ai`, `adapters` ← `api` ← `apps`. The l
 
 ## Data
 
-`company` · `user` · `session` · `customer` · `price_item` · `quote` · `quote_version` · `quote_line` · `attachment` · `public_link` · `acceptance` · `event` · `ai_call`
+`company` · `user` · `session` · `customer` · `price_item` · `quote` · `quote_version` · `quote_line` · `attachment` · `public_link` · `acceptance` · `question` · `mail` · `event` · `ai_call`
 
-Every table carries `tenant_id` and has row-level security. A request runs in one transaction that switches to a restricted role and names its company; the database fills in `tenant_id` and refuses anything else. A sent `quote_version` and its lines are frozen by a trigger, and `event` and `acceptance` can only be added to.
+Every table carries `tenant_id` and has row-level security. A request runs in one transaction that switches to a restricted role and names its company; the database fills in `tenant_id` and refuses anything else. A sent `quote_version` and its lines are frozen by a trigger, and `event` and `acceptance` can only be added to. Another trigger refuses an acceptance whose fingerprint is not the one of the version sent.
 
 ## API
 
-Every route is under `/api` and, except for the first two, needs `Authorization: Bearer <token>`. Errors are `{ "error": { "code", "message", "fields"? } }`; the interface translates `code`.
+Every route is under `/api` and, except for the public ones, needs `Authorization: Bearer <token>`. Errors are `{ "error": { "code", "message", "fields"? } }`; the interface translates `code`.
 
 | Route | Owner | Employee |
 |---|---|---|
 | `GET /health` · `POST /session/demo` | public | public |
+| `/public/quote/…` (below) | the token of a link | the token of a link |
 | `GET, DELETE /session` | yes | yes |
 | `GET /company` | yes | yes |
 | `PUT /company` | yes | no |
@@ -58,12 +59,19 @@ Every route is under `/api` and, except for the first two, needs `Authorization:
 | `POST /price-items` · `PUT /price-items/:id` · `PUT /price-items/:id/archived` | yes | no |
 | `POST /price-items/import/preview` · `POST /price-items/import` | yes | no |
 | `GET, POST /quotes` · `GET /quotes/:id` · `GET /quotes/:id/versions/:version` · `GET /quotes/:id/history` | yes | without costs or margin |
+| `POST /quotes/:id/send` | yes | no |
+| `GET /quotes/:id/sending` | yes | yes |
+| `POST, DELETE /quotes/:id/links` | yes | no |
+| `GET /quotes/:id/questions` | yes | yes |
+| `POST /quotes/:id/questions/:questionId/answer` | yes | no |
+| `GET /quotes/:id/versions/:version/pdf` · `GET /quotes/:id/versions/:version/logo` | yes | yes |
+| `GET /mailbox` (demo only) | yes | no |
 | `GET /assistant` | yes | yes |
 | `POST /quotes/:id/assistant-draft` | yes | without costs |
 | `GET /assistant/usage` | yes | no |
 | `PUT /quotes/:id/draft` · `POST /quotes/:id/duplicate` · `POST /quotes/:id/revise` | yes | without costs or margin |
 
-The logo and photos are sent as raw JPEG, PNG or WebP bytes, recognized by their first bytes. The API removes what the camera wrote in them, such as the place, before storing them. A quote takes up to 20 photos, only while it is a draft, and they are never part of what the customer sees. The app chooses the id of a photo, so sending it twice stores it once. File bytes go through the `FileStorage` port: IndexedDB in the browser; the Node server still keeps them in memory and loses them on restart.
+The logo and photos are sent as raw bytes (JPEG or PNG for the logo, also WebP for photos), recognized by their first bytes. The API removes what the camera wrote in them, such as the place, before storing them. A quote takes up to 20 photos, only while it is a draft, and they are never part of what the customer sees. The app chooses the id of a photo, so sending it twice stores it once. File bytes go through the `FileStorage` port: IndexedDB in the browser; the Node server still keeps them in memory and loses them on restart.
 
 An update carries the `revision` it started from. If someone saved in between, the answer is `409` and nothing is written. Lists take `search`, `limit` (up to 100) and `offset`, and return `items` and `total`.
 
@@ -76,6 +84,8 @@ stateDiagram-v2
   [*] --> draft
   draft --> sent: contractor sends
   sent --> viewed
+  sent --> accepted
+  sent --> declined
   viewed --> accepted
   viewed --> declined
   sent --> expired
@@ -84,7 +94,29 @@ stateDiagram-v2
   viewed --> draft: new version
 ```
 
-A sent version is frozen. Accepting an old or expired version fails. `accepted` emits a `quote.accepted` event: the hook where jobs, hours, invoices and payments can be added later without touching quotes.
+A sent version is frozen. Accepting an old or expired version fails. `accepted` emits a `quote.accepted` event once (`onQuoteEvent`): the hook where jobs, hours, invoices and payments can be added later without touching quotes.
+
+## From sending to accepting
+
+1. **Send.** `POST /quotes/:id/send` names the version and the `revision` the owner has just reviewed. If the draft changed since then, the answer is `409`. In one transaction the version is frozen with its fingerprint, a link is made, and the emails to send are written down. Repeating it changes nothing and sends nothing again.
+2. **Link.** `https://…/#/q/<token>`. The token travels in the `Authorization` header and is stored as a hash, so a link can be shown only when it is made. It lives 90 days after the last day to accept, so the customer can still read what they signed.
+3. **Public routes,** all under `/public/quote`:
+
+   | Route | What it does |
+   |---|---|
+   | `GET /` · `GET /logo` | The version of the link, as it was sent, and its state: `open`, `accepted`, `declined`, `expired` or `superseded` |
+   | `POST /view` | Records that the customer opened it |
+   | `POST /total` | The document with some optional items chosen, calculated by the server |
+   | `POST /pdf` | The PDF, with the optional items chosen on screen or, once accepted, the accepted ones |
+   | `POST /accept` | Chosen items, the total the customer saw, and a typed or drawn name. If the total is not the real one, nothing is accepted |
+   | `POST /decline` · `POST /questions` | A reason; a question |
+
+4. **Fingerprint.** SHA-256 of a text with every field the customer is offered, in a fixed order (`packages/domain/src/fingerprint.ts`). It is calculated again before showing, printing or accepting a version.
+5. **Due work.** `runDueWork` closes expired quotes and delivers emails, with the clock as a parameter. The Node server runs it every 15 minutes for every company; the demo runs it on opening and every hour. An email that is no longer needed, because the quote was answered, replaced or its links were turned off, is cancelled.
+
+### The PDF
+
+`renderQuotePdf` (`packages/adapters/src/pdf`) writes the file from the same `CustomerDocument` the screen shows, with no clock, randomness or `Intl` wording in it, so the same quote gives the same bytes. `e2e/browser-backend.spec.ts` compares the browser's file with Node's. The fonts are part of the code: Noto Sans cut down to Latin letters and signs. Characters outside them, such as emoji or Chinese, print as an empty box.
 
 ## How a draft is built
 

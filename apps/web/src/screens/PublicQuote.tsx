@@ -141,10 +141,10 @@ function Offer({ api, quote, onAnswer }: { api: CustomerApi; quote: Quote; onAns
         <div className="actions">
           <button
             type="button"
-            disabled={pdf.busy}
+            disabled={pdf.busy || (isOpen && choice.updating)}
             onClick={() => {
               pdf.run(async () => {
-                saveFile(await api.pdf(), `quote-${String(document.number)}-v${String(document.version)}.pdf`);
+                saveFile(await api.pdf(isOpen ? choice.chosen : []), `quote-${String(document.number)}-v${String(document.version)}.pdf`);
               });
             }}
           >

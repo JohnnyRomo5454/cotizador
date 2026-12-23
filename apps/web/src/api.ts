@@ -134,20 +134,21 @@ function createClient(send: Send, token: () => string | null, onSignedOut: () =>
   const none = async (method: string, path: string, body?: BodyInit) => {
     await request(method, path, body);
   };
-  return { get, json, bytes, none };
+  return { request, get, json, bytes, none };
 }
 
 export type CustomerApi = ReturnType<typeof createCustomerApi>;
 
 /** What the holder of a link can do. It never uses the session of the contractor. */
 export function createCustomerApi(send: Send, token: string) {
-  const { get, json, bytes, none } = createClient(send, () => token, () => undefined);
+  const { request, get, json, bytes, none } = createClient(send, () => token, () => undefined);
   const answer = async (path: string, body: unknown) =>
     (await json<{ quote: PublicQuote }>("POST", `/public/quote/${path}`, body)).quote;
   return {
     quote: async () => (await get<{ quote: PublicQuote }>("/public/quote")).quote,
     logo: () => bytes("/public/quote/logo"),
-    pdf: () => bytes("/public/quote/pdf"),
+    pdf: async (chosenLineIds: string[]) =>
+      (await request("POST", "/public/quote/pdf", JSON.stringify({ chosenLineIds }))).blob(),
     viewed: () => none("POST", "/public/quote/view"),
     total: async (chosenLineIds: string[]) =>
       (await json<{ document: CustomerDocument }>("POST", "/public/quote/total", { chosenLineIds })).document,

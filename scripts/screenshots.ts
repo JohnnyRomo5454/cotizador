@@ -84,4 +84,29 @@ await capture("draft-phone", PHONE, "light", async (page) => {
   });
 });
 
+/** What the customer opens, once the contractor has sent it. */
+await capture("customer-phone", PHONE, "light", async (page) => {
+  await openQuote(page);
+  await page.getByLabel("Optional: the customer decides").last().check();
+  await page.getByTestId("save-status").getByText("All changes saved").waitFor();
+  await page.getByRole("button", { name: "Send to the customer" }).click();
+  await page.getByRole("button", { name: "Send quote" }).click();
+  await page.goto(await page.getByLabel("Link", { exact: true }).inputValue());
+  await page.getByLabel(/^Add /).check();
+  await page.getByLabel("Draw your name", { exact: true }).check();
+  const pad = page.getByRole("img", { name: "Draw your name here" });
+  await pad.evaluate((element) => {
+    element.closest("form")?.scrollIntoView({ block: "end" });
+  });
+  const box = await pad.boundingBox();
+  if (box === null) throw new Error("The signature box is not on screen.");
+  const name = [[8, 70], [16, 20], [22, 75], [27, 45], [33, 70], [38, 42], [42, 68], [48, 40], [53, 68], [60, 45], [67, 66], [90, 40]];
+  for (const [index, [x = 0, y = 0]] of name.entries()) {
+    await page.mouse.move(box.x + (box.width * x) / 100, box.y + (box.height * y) / 100, { steps: 4 });
+    if (index === 0) await page.mouse.down();
+  }
+  await page.mouse.up();
+  await page.getByRole("button", { name: /^Accept for/ }).waitFor();
+});
+
 await browser.close();

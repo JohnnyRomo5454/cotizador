@@ -195,7 +195,7 @@ describe("the link", () => {
   });
 
   it.each([
-    ["GET", ""], ["GET", "/logo"], ["GET", "/pdf"], ["POST", "/view"], ["POST", "/total", { chosenLineIds: [] }],
+    ["GET", ""], ["GET", "/logo"], ["POST", "/pdf", { chosenLineIds: [] }], ["POST", "/view"], ["POST", "/total", { chosenLineIds: [] }],
     ["POST", "/accept", { chosenLineIds: [], totalCents: 11_000, signerName: "Ana", signature: null }],
     ["POST", "/decline", { reason: "No" }],
     ["POST", "/questions", { id: "00000000-0000-4000-8000-0000000fffff", text: "Hi" }],
@@ -211,7 +211,7 @@ describe("the link", () => {
     now = new Date(START.getTime() + 3 * DAY);
     session = "";
     expect((await open(token)).state).toBe("expired");
-    expect((await call(token, "GET", "/public/quote/pdf")).status).toBe(200);
+    expect((await call(token, "POST", "/public/quote/pdf", { chosenLineIds: [] })).status).toBe(200);
     now = new Date(START.getTime() + 92 * DAY);
     expect((await call(token, "GET", "/public/quote")).status).toBe(404);
   });
@@ -488,15 +488,33 @@ describe("files of a sent version", () => {
   it("gives the customer and the contractor the same PDF, byte by byte", async () => {
     const { token, id } = await send();
     await accept(token);
-    const pdf = async (used: string, path: string) => {
-      const response = await app.request(`/api${path}`, { headers: { authorization: `Bearer ${used}` } });
+    const pdf = async (used: string, path: string, body?: string) => {
+      const headers = { authorization: `Bearer ${used}`, "content-type": "application/json" };
+      const response = await app.request(`/api${path}`, body === undefined ? { headers } : { method: "POST", headers, body });
       expect(response.headers.get("content-type")).toBe("application/pdf");
       expect(response.headers.get("content-disposition")).toMatch(/^attachment; filename="quote-\d+-v1.pdf"$/);
       return new Uint8Array(await response.arrayBuffer());
     };
-    const theirs = await pdf(token, "/public/quote/pdf");
+    const theirs = await pdf(token, "/public/quote/pdf", JSON.stringify({ chosenLineIds: [] }));
     expect(theirs).toEqual(await pdf(session, `/quotes/${id}/versions/1/pdf`));
     expect(new TextDecoder().decode(theirs.subarray(0, 8))).toBe("%PDF-1.7");
+  });
+
+  it("prints what is ticked before accepting, and only what was accepted after", async () => {
+    const { token, optionId } = await send();
+    const print = async (chosenLineIds: string[]) => {
+      const response = await app.request("/api/public/quote/pdf", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: JSON.stringify({ chosenLineIds }),
+      });
+      return { status: response.status, bytes: new Uint8Array(await response.arrayBuffer()) };
+    };
+    const [none, ticked, unknown] = [await print([]), await print([optionId]), await print([crypto.randomUUID()])];
+    expect([none.status, ticked.status, unknown.status]).toEqual([200, 200, 422]);
+    expect(ticked.bytes).not.toEqual(none.bytes);
+    await accept(token);
+    expect((await print([optionId])).bytes).toEqual((await print([])).bytes);
   });
 
   it("has no PDF of a draft", async () => {

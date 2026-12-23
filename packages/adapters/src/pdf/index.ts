@@ -59,6 +59,7 @@ interface Fonts {
 
 function layOut(pages: Pages, quote: QuotePdf, { regular, bold }: Fonts, logo: PdfPicture | null): void {
   const { document, acceptance } = quote;
+  const hasChoice = acceptance !== null || document.lines.some((line) => line.optional && line.included);
   const { locale, totals } = document;
   const t = DOCUMENT_TEXT[locale];
   const money = (cents: number) => formatMoney(cents, locale);
@@ -137,7 +138,7 @@ function layOut(pages: Pages, quote: QuotePdf, { regular, bold }: Fonts, logo: P
     const words: TextStyle = color === undefined ? body : { ...body, color };
     const figures: TextStyle = { ...words, size: body.size * fit, align: "right" };
     const lines = regular.wrap(line.description, body.size, itemWidth);
-    const mark = line.optional && acceptance !== null ? (line.included ? t.added : t.notAdded) : null;
+    const mark = line.optional && hasChoice ? (line.included ? t.added : t.notAdded) : null;
     const height = lines.length * lineHeight(body.size) + (mark === null ? 0 : lineHeight(small.size));
     pages.reserve(height + 6);
     for (const [index, text] of lines.entries()) pages.text(text, MARGIN, pages.y + index * lineHeight(body.size), words);
