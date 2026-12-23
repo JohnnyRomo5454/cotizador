@@ -4,8 +4,10 @@ import {
   expectAccessible,
   expectNoOverflow,
   expectSaved,
+  fakeRecognizer,
   goTo,
   openQuote,
+  say,
   tabTo,
   VIEWPORTS,
   watch,
@@ -155,35 +157,6 @@ test("shows the owner what the assistant was used for", async ({ page }) => {
 });
 
 test.describe("dictation", () => {
-  /** The browser's recognizer cannot be used in a test, so this one hears what the test says. */
-  const fakeRecognizer = () => {
-    class FakeRecognizer {
-      onresult: ((event: object) => void) | null = null;
-      onerror: ((event: object) => void) | null = null;
-      onend: (() => void) | null = null;
-      start() {
-        Reflect.set(window, "hear", (...pieces: string[]) => {
-          this.onresult?.({ results: pieces.map((transcript) => [{ transcript }]) });
-        });
-        Reflect.set(window, "failWith", (error: string) => {
-          this.onerror?.({ error });
-          this.onend?.();
-        });
-      }
-      stop() {
-        this.onend?.();
-      }
-      abort() {
-        this.onend?.();
-      }
-    }
-    Reflect.set(window, "SpeechRecognition", FakeRecognizer);
-  };
-  const say = (page: Page, name: "hear" | "failWith", ...values: string[]) =>
-    page.evaluate(([key, words]) => {
-      (Reflect.get(window, key) as (...all: string[]) => void)(...words);
-    }, [name, values] as const);
-
   test("writes what is said, after what was already written", async ({ page }) => {
     await page.addInitScript(fakeRecognizer);
     await enter(page);

@@ -106,6 +106,17 @@ function Offer({ api, quote, onAnswer }: { api: CustomerApi; quote: Quote; onAns
     if (next.state !== state) setTimeout(() => status.current?.focus(), 0);
   };
 
+  /** Someone may have answered on another page. Then what happened says more than an error. */
+  const settle = async (attempt: Promise<Quote>) => {
+    try {
+      answer(await attempt);
+    } catch (failure) {
+      const now = await api.quote().catch(() => null);
+      if (now === null || now.state === state) throw failure;
+      answer(now);
+    }
+  };
+
   return (
     <>
       <h1>{heading}</h1>
@@ -162,7 +173,7 @@ function Offer({ api, quote, onAnswer }: { api: CustomerApi; quote: Quote; onAns
           chosen={choice.chosen}
           total={choice.updating ? null : document.totals.totalCents}
           choiceError={choice.error}
-          onAccepted={answer}
+          settle={settle}
           onRefresh={choice.refresh}
           onDecline={() => {
             setDeclining(true);
@@ -176,7 +187,7 @@ function Offer({ api, quote, onAnswer }: { api: CustomerApi; quote: Quote; onAns
           onClose={() => {
             setDeclining(false);
           }}
-          onDeclined={answer}
+          settle={settle}
         />
       )}
     </>
@@ -223,18 +234,20 @@ function useChoice(api: CustomerApi, offered: CustomerDocument) {
   };
 }
 
+type Settle = (attempt: Promise<Quote>) => Promise<void>;
+
 interface AcceptProps {
   readonly api: CustomerApi;
   readonly chosen: string[];
   /** `null` while it is being calculated. */
   readonly total: number | null;
   readonly choiceError: string | null;
-  readonly onAccepted: (quote: Quote) => void;
+  readonly settle: Settle;
   readonly onRefresh: () => void;
   readonly onDecline: () => void;
 }
 
-function Accept({ api, chosen, total, choiceError, onAccepted, onRefresh, onDecline }: AcceptProps) {
+function Accept({ api, chosen, total, choiceError, settle, onRefresh, onDecline }: AcceptProps) {
   const { t, locale } = useTexts();
   const c = t.customerPage;
   const [how, setHow] = useState<"write" | "draw">("write");
@@ -261,7 +274,7 @@ function Accept({ api, chosen, total, choiceError, onAccepted, onRefresh, onDecl
     if (!input.success) return;
     run(async () => {
       try {
-        onAccepted(await api.accept(input.data));
+        await settle(api.accept(input.data));
       } catch (failure) {
         if (codeOf(failure) === "total_changed") onRefresh();
         throw failure;
@@ -338,7 +351,7 @@ function Accept({ api, chosen, total, choiceError, onAccepted, onRefresh, onDecl
   );
 }
 
-function Decline({ api, onClose, onDeclined }: { api: CustomerApi; onClose: () => void; onDeclined: (quote: Quote) => void }) {
+function Decline({ api, onClose, settle }: { api: CustomerApi; onClose: () => void; settle: Settle }) {
   const { t } = useTexts();
   const c = t.customerPage;
   const [reason, setReason] = useState("");
@@ -354,7 +367,7 @@ function Decline({ api, onClose, onDeclined }: { api: CustomerApi; onClose: () =
           setTried(true);
           if (missing) return;
           run(async () => {
-            onDeclined(await api.decline(reason));
+            await settle(api.decline(reason));
             onClose();
           });
         }}

@@ -108,8 +108,9 @@ for (const viewport of VIEWPORTS) {
         await page.keyboard.press("Escape");
 
         await page.getByRole("link", { name: "All quotes" }).click();
-        await openQuote(page, "Kitchen refresh");
+        await openQuote(page, "Counter and lighting");
         await expect(page.getByText("Viewed by the customer")).toBeVisible();
+        await expect(page.getByText("We are closed on Mondays.", { exact: false }).first()).toBeVisible();
         await check("a sent quote");
 
         await goTo(page, "Customers");

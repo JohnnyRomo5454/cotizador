@@ -48,7 +48,7 @@ function isolate(tables: Readonly<Record<string, string>>): string {
     .join("\n");
 }
 
-const migrations: readonly Migration[] = [
+export const migrations: readonly Migration[] = [
   {
     id: "0001_foundation",
     sql: `

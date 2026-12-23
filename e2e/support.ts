@@ -1,5 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { expect, type Download, type Locator, type Page } from "@playwright/test";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 /** A small green PNG, enough for the app to read, shrink and store. */
 export const PNG = Buffer.from(
@@ -71,4 +73,45 @@ export async function tabTo(page: Page, target: Locator): Promise<void> {
     await page.keyboard.press("Tab");
   }
   throw new Error(`Could not reach ${String(target)} with the keyboard.`);
+}
+
+/** The browser's recognizer cannot be used in a test, so this one hears what the test says. */
+export const fakeRecognizer = () => {
+  class FakeRecognizer {
+    onresult: ((event: object) => void) | null = null;
+    onerror: ((event: object) => void) | null = null;
+    onend: (() => void) | null = null;
+    start() {
+      Reflect.set(window, "hear", (...pieces: string[]) => {
+        this.onresult?.({ results: pieces.map((transcript) => [{ transcript }]) });
+      });
+      Reflect.set(window, "failWith", (error: string) => {
+        this.onerror?.({ error });
+        this.onend?.();
+      });
+    }
+    stop() {
+      this.onend?.();
+    }
+    abort() {
+      this.onend?.();
+    }
+  }
+  Reflect.set(window, "SpeechRecognition", FakeRecognizer);
+};
+export const say = (page: Page, name: "hear" | "failWith", ...values: string[]) =>
+  page.evaluate(([key, words]) => {
+    (Reflect.get(window, key) as (...all: string[]) => void)(...words);
+  }, [name, values] as const);
+
+/** Reads a downloaded PDF with a program that is not ours. */
+export async function readPdf(download: Download): Promise<string> {
+  const file = await getDocument({ data: new Uint8Array(await readFile(await download.path())), verbosity: 0 }).promise;
+  const words: string[] = [];
+  for (let number = 1; number <= file.numPages; number += 1) {
+    const { items } = await (await file.getPage(number)).getTextContent();
+    words.push(...items.flatMap((item) => ("str" in item ? [item.str] : [])));
+  }
+  await file.loadingTask.destroy();
+  return words.join("\n");
 }
