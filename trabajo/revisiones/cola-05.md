@@ -35,3 +35,9 @@ Visto en el código. No se puede provocar en la demo (no hay red); con el servid
 ## Queda anotado (se atiende en la cola 06)
 - La página del cliente dice siempre «Demo… el enlace solo funciona en este navegador», también en una instalación real.
 - El servidor cuenta los intentos fallidos por dirección: detrás de un proxy, sin `CLIENT_ADDRESS_HEADER`, todos comparten una.
+
+## Añadido al cerrar la cola 06: fallo grave que la revisión no vio
+- **Gravedad: alta.** La demo no arrancaba («TransitionError: still_valid») para nadie durante una hora al día (de 23:00 a 00:00 hora de Chicago) en las semanas que siguen a un cambio de horario de verano. «Reiniciar demo» no lo arreglaba.
+- **Causa:** la cotización de ejemplo vencida tenía un solo día de margen, contado en bloques de 24 horas. Venía de colas anteriores; los tests usaban un reloj fijo que no caía en esa ventana.
+- **Cómo se reproduce:** sembrar con el reloj en `2026-12-23T05:30:00Z`.
+- **Arreglo:** dos días de margen. Tests en `packages/db/test/demo.test.ts`: la hora exacta que fallaba y dos años seguidos de historias.

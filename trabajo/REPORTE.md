@@ -1,6 +1,6 @@
 # Reporte: Cola 06, demo publicable e instalación real
 
-**Estado:** en verificación final, con un paso manual tuyo para que la demo quede en línea. **Revisión de la cola 05:** CORREGIR; un fallo leve, ya arreglado y con test (`trabajo/revisiones/cola-05.md`).
+**Estado:** en verificación final, con un paso manual tuyo para que la demo quede en línea. **Revisión de la cola 05:** CORREGIR; un fallo leve en la revisión y uno grave encontrado al final, ambos arreglados y con test (`trabajo/revisiones/cola-05.md`).
 
 ## Lo único que tienes que hacer
 1. En GitHub: **Settings → Pages → Source: GitHub Actions**.
@@ -32,6 +32,7 @@ Quedará en `https://johnnyromo5454.github.io/cotizador/`. **Mientras Pages est�
 Además, aquí a mano: levanté `compose.yaml` completo, creé la empresa, hice una copia, borré todo y la restauré con los comandos de la guía; volvieron el acceso y el logo.
 
 ## Qué falló y cómo se arregló
+- **La demo no arrancaba para nadie durante una hora al día** en las semanas posteriores a un cambio de horario. Lo destapó la verificación final, que cruzó esa hora. Venía de colas anteriores.
 - **Si la demo no podía preparar su base de datos, se quedaba «preparando» para siempre** y reintentaba sin parar. Lo encontró el test de datos de una versión más nueva. Ahora muestra el error y ofrece reiniciar.
 
 ## Qué queda y avisos
