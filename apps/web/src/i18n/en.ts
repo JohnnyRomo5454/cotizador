@@ -137,6 +137,7 @@ export const en = {
     issueNoLines: "Add at least one item.",
     issueNoPrice: (name: string) => `${name} has no price.`,
     issueDiscount: "The discount is larger than the job.",
+    moreIssues: (count: number) => `And ${String(count)} more.`,
     tooLarge: "These amounts are too large to add up.",
     preview: "Preview as customer",
     duplicate: "Duplicate",
@@ -190,6 +191,7 @@ export const en = {
     logo: (company: string) => `${company} logo`,
     previewTitle: "What your customer will see",
     previewNote: "Sending to the customer is not built yet.",
+    previewIncomplete: "Some fields still need fixing, so this preview may be missing items or changes.",
   },
   customers: {
     title: "Customers",

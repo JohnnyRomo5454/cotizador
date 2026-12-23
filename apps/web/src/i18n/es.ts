@@ -138,6 +138,7 @@ export const es: Dictionary = {
     issueNoLines: "Agrega al menos una partida.",
     issueNoPrice: (name: string) => `${name} no tiene precio.`,
     issueDiscount: "El descuento es mayor que el trabajo.",
+    moreIssues: (count: number) => `Y ${String(count)} más.`,
     tooLarge: "Estos montos son demasiado grandes para sumarlos.",
     preview: "Ver como cliente",
     duplicate: "Duplicar",
@@ -191,6 +192,8 @@ export const es: Dictionary = {
     logo: (company: string) => `Logo de ${company}`,
     previewTitle: "Lo que verá tu cliente",
     previewNote: "El envío al cliente todavía no está construido.",
+    previewIncomplete:
+      "Hay campos por corregir: a esta vista previa le pueden faltar partidas o cambios.",
   },
   customers: {
     title: "Clientes",

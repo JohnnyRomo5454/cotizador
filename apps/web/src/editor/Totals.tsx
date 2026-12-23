@@ -1,5 +1,6 @@
 import { formatMoney, formatPercent } from "@ai-quotes/domain";
 import { useApp } from "../context.ts";
+import { MAX_SHOWN_ISSUES } from "./form.ts";
 import type { LineForm, LiveTotals, TaxForm } from "./form.ts";
 
 interface Props {
@@ -75,9 +76,12 @@ export function Totals({ live, lines, taxes }: Props) {
             <strong>{t.editor.beforeSending}</strong>
           </p>
           <ul>
-            {totals.issues.slice(0, 5).map((issue) => (
+            {totals.issues.slice(0, MAX_SHOWN_ISSUES).map((issue) => (
               <li key={issue.code === "line_without_price" ? issue.lineId : issue.code}>{issueText(issue)}</li>
             ))}
+            {totals.issues.length > MAX_SHOWN_ISSUES && (
+              <li>{t.editor.moreIssues(totals.issues.length - MAX_SHOWN_ISSUES)}</li>
+            )}
           </ul>
         </div>
       )}

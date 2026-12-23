@@ -392,6 +392,11 @@ function Draft({ data, initial, saved, onReload }: DraftProps) {
           }}
         >
           <p className="hint">{t.document.previewNote}</p>
+          {draft === null && (
+            <p className="notice warn" role="alert">
+              {t.document.previewIncomplete}
+            </p>
+          )}
           {live === null ? (
             <p className="notice danger">{t.editor.tooLarge}</p>
           ) : (

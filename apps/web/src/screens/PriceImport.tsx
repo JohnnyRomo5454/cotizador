@@ -1,9 +1,10 @@
 import { formatMoney } from "@ai-quotes/domain";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ImportPreview } from "../api.ts";
 import { useApp } from "../context.ts";
 import { ErrorNote, Field, PageHeader } from "../ui/components.tsx";
 import { useAction } from "../ui/hooks.ts";
+import { readTextFile } from "../text-file.ts";
 
 const SHOWN_ROWS = 100;
 
@@ -15,6 +16,8 @@ const SAMPLES = {
 export function PriceImport() {
   const { api, t, locale, user } = useApp();
   const [csv, setCsv] = useState("");
+  // What is in the box now, for answers that arrive after it changed.
+  const latest = useRef("");
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [skip, setSkip] = useState(false);
   const [done, setDone] = useState(false);
@@ -22,6 +25,7 @@ export function PriceImport() {
 
   const change = (text: string) => {
     setCsv(text);
+    latest.current = text;
     setPreview(null);
     setDone(false);
   };
@@ -52,7 +56,12 @@ export function PriceImport() {
                 accept=".csv,.tsv,.txt,text/csv"
                 onChange={(event) => {
                   const file = event.target.files?.[0];
-                  if (file !== undefined) void file.text().then(change);
+                  // Cleared so that choosing the same file again, once corrected, reads it again.
+                  event.target.value = "";
+                  if (file === undefined) return;
+                  run(async () => {
+                    change(await readTextFile(file));
+                  });
                 }}
               />
             )}
@@ -77,7 +86,9 @@ export function PriceImport() {
             onClick={() => {
               run(async () => {
                 setDone(false);
-                setPreview(await api.previewImport(csv));
+                const result = await api.previewImport(csv);
+                // Nobody may confirm a preview of text that is no longer there.
+                if (latest.current === csv) setPreview(result);
               });
             }}
           >
@@ -148,6 +159,7 @@ export function PriceImport() {
                   await api.importPrices(csv, skip);
                   setPreview(null);
                   setCsv("");
+                  latest.current = "";
                   setDone(true);
                 });
               }}

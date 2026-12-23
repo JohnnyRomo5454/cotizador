@@ -198,6 +198,9 @@ export function readableContent(form: QuoteForm): QuoteInput {
   };
 }
 
+/** The rest are counted, so the list never looks complete when it is not. */
+export const MAX_SHOWN_ISSUES = 5;
+
 export interface LiveTotals {
   readonly totals: QuoteTotals;
   readonly margin: QuoteMargin | null;
