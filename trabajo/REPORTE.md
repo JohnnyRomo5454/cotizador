@@ -1,52 +1,55 @@
-# Reporte: Cola 05, enlace del cliente, aceptación y PDF
+# Reporte: Cola 06, demo publicable e instalación real
 
-**Estado:** terminada. **Revisión de la cola 04:** CORREGIR; cinco fallos, ya arreglados y con test (`trabajo/revisiones/cola-04.md`).
+**Estado:** en verificación final, con un paso manual tuyo para que la demo quede en línea. **Revisión de la cola 05:** CORREGIR; un fallo leve, ya arreglado y con test (`trabajo/revisiones/cola-05.md`).
+
+## Lo único que tienes que hacer
+1. En GitHub: **Settings → Pages → Source: GitHub Actions**.
+2. Para publicarla en ese momento: **Actions → Publish demo → Run workflow** (rama `main`). Si no, se publica sola con el siguiente push a `main`.
+
+Quedará en `https://johnnyromo5454.github.io/cotizador/`. **Mientras Pages esté apagado, el flujo «Publish demo» saldrá en rojo;** es lo esperado.
 
 ## Qué se hizo
-- **Enviar:** el dueño ve exactamente lo que recibirá el cliente y confirma. Si el borrador cambió desde que lo revisó, no se envía.
-- **Enlace:** token largo, sin cuenta, con vencimiento. Se pueden crear varios y desactivarlos todos.
-- **Página del cliente,** en el idioma de la cotización: aceptar con nombre escrito o dibujado, marcar opcionales (el servidor recalcula), rechazar con motivo, preguntar y descargar el PDF.
-- **Aceptación:** guarda la versión exacta, su huella SHA-256, lo elegido, el total, el nombre y la hora. El evento `quote.accepted` sale una sola vez.
-- **PDF:** con logo, varias páginas y acentos. Sale idéntico, byte por byte, en el navegador y en Node.
-- **Correo:** puerto con buzón visible en la demo, recordatorio 3 días antes de vencer y vencimiento automático, con reloj inyectado.
-- **Para el contratista:** partidas opcionales, idioma por cotización, preguntas por responder en la lista, estado de los correos y PDF de cada versión.
-- **Base de datos:** migración `0004_customer_answers`.
+- **Demo publicable:** aviso de demo, botón «Reiniciar demo», recorrido guiado de 5 pasos, y avisos cuando el navegador no puede guardar o no puede abrir sus datos.
+- **Instalación real (`apps/server`):** PostgreSQL, entrada con correo y contraseña, comando para crear la empresa y las personas, archivos en disco, correo por Resend, cabeceras de seguridad, límites, y la misma app web servida por el servidor.
+- **Docker:** `Dockerfile`, `compose.yaml` y la guía `docs/install.md` con copias de seguridad y restauración.
+- **GitHub Actions:** pruebas contra PostgreSQL, construcción y arranque de la imagen, y publicación de la demo solo si CI pasó.
+- **Base de datos:** migración `0005_sign_in`. Una versión vieja se niega a abrir datos de una más nueva.
 
 ## Criterios de aceptación
 | Criterio | Cómo se comprobó |
 |---|---|
-| Camino completo (dictar → revisar → enviar → aceptar → PDF) | `e2e/customer.spec.ts`, en teléfono y escritorio |
-| PDF y pantalla con los mismos totales | El mismo test lee el PDF con PDF.js y busca cada importe de la pantalla, antes y después de aceptar |
-| `npm run check` en verde y lo anterior sigue funcionando | 821 tests de Vitest y 43 de Playwright; incluyen los de las colas 01 a 04 |
+| Demo probada desde una subruta | `e2e/published.spec.ts` la sirve en `/ai-quotes/`, recorre y recarga cada pantalla y baja el PDF |
+| Integración del servidor contra Postgres en CI | `npm run test:postgres`, 151 tests; job `postgres` de `ci.yml` |
+| `npm run check` en verde | Pendiente: corriendo la verificación completa |
 
 | Caso pedido | Test |
 |---|---|
-| Doble clic; aceptar y rechazar a la vez | `packages/api/test/public.test.ts`, `e2e/customer.spec.ts` |
-| Versión vieja, vencida o enlace desactivado | `public.test.ts`, `e2e/customer.spec.ts` |
-| Token adivinado, de otra empresa o por fuerza bruta | `public.test.ts`; también a mano contra el servidor Node (termina en 429) |
-| Total alterado u opcional que no existe | `public.test.ts`, y la comprobación del navegador y de Node |
-| PDF de varias páginas, acentos y texto largo | `tests/pdf.test.ts`; además se convirtió a imagen y se miró |
-| Sin costos, margen ni notas privadas | `public.test.ts`, `e2e/customer.spec.ts` |
+| Celular lento: peso y tiempo con límite | `e2e/published.spec.ts`. Medido aquí: primera pantalla 152 kB en 1,8 s; lista para usar 6,2 MB en 38 s. Límites: 200 kB / 6 s y 7 MB / 75 s |
+| Sin almacenamiento; datos de versión anterior o más nueva | `e2e/demo.spec.ts` |
+| Falta una variable | `tests/backend-check.test.ts`; también a mano con `npm start` |
+| Instalación real en el navegador, sin restos de demo | `e2e/install.spec.ts` |
+
+Además, aquí a mano: levanté `compose.yaml` completo, creé la empresa, hice una copia, borré todo y la restauré con los comandos de la guía; volvieron el acceso y el logo.
 
 ## Qué falló y cómo se arregló
-- **El PDF descargado antes de aceptar no llevaba las opcionales marcadas,** así que su total no era el de la pantalla. Ahora sí.
-- Si otra página ya había respondido, el cliente veía un error confuso. Ahora ve lo que pasó de verdad.
+- **Si la demo no podía preparar su base de datos, se quedaba «preparando» para siempre** y reintentaba sin parar. Lo encontró el test de datos de una versión más nueva. Ahora muestra el error y ofrece reiniciar.
 
 ## Qué queda y avisos
-- **No sale ningún correo real.** Falta el adaptador de un servicio (cola 06). Sin él, se comparte el enlace a mano.
-- **En la demo el enlace solo funciona en el mismo navegador;** la página lo dice.
-- **El servidor Node** ya tiene toda la API, pero la app web todavía usa el motor del navegador. Se unen en la cola 06, igual que fotos y logo, que en Node siguen en memoria.
-- **El límite de intentos** se cuenta por proceso y se pierde al reiniciar.
-- **El PDF no tiene emojis ni letras chinas:** salen como un cuadro vacío.
-- Los logos de versiones enviadas se guardan siempre, para no cambiar lo enviado.
-- Si el servidor se corta justo después de enviar un correo, el cliente podría recibirlo dos veces.
-- Siguen de antes: sin inicio de sesión real; Claude sin probar contra el servicio real; dictado probado con un reconocedor simulado; navegador sin almacenamiento (cola 06).
+- **Resend y Claude nunca se han probado contra el servicio real.** Los ejemplos de Resend están escritos a partir de su SDK oficial (6.51.0), no grabados. Antes de un cliente, hay que mandarse una cotización de prueba.
+- **[VERIFICAR]** las 600.000 iteraciones que recomienda OWASP y la página de claves de idempotencia de Resend: solo las vi en resultados de búsqueda, no pude abrirlas.
+- **[VERIFICAR]** que GitHub Pages comprima el motor de base de datos. La prueba de celular lento supone que sí; sin compresión serían unos 17 MB la primera vez.
+- **La demo pesa** (6 MB la primera visita) porque lleva PostgreSQL dentro del navegador.
+- La prueba de celular lento limita la red de todo, pero el procesador solo el de la página, no el del motor de datos.
+- La entrada real es solo correo y contraseña: sin segundo factor ni recuperación por correo.
+- El límite de intentos se cuenta por proceso y se pierde al reiniciar.
+- Cuando la demo esté en línea, conviene poner el enlace en el README (cola 07).
+- Cambié dos tests de la base de datos para que valgan también en PostgreSQL real (alteración de datos y doble aceptación a la vez); comprueban lo mismo.
 
 ## Dependencias nuevas
 | Paquete | Licencia | Mantiene | Por qué no a mano |
 |---|---|---|---|
-| `pdfjs-dist` (solo para tests) | Apache-2.0 | Mozilla | Lee nuestros PDF con un programa que no es nuestro |
-| Fuente Noto Sans, recortada | OFL 1.1 | Google | Un PDF con acentos idéntico en todas partes necesita su propia fuente. `tools/fonts/build_pdf_fonts.py` la vuelve a generar |
+| `pg` 8.23.1 | MIT | node-postgres (brianc) | El protocolo de PostgreSQL no se escribe a mano |
+| `@types/pg` (desarrollo) | MIT | DefinitelyTyped | Sus tipos |
 
 ## Para decidir (Johnny; no bloquea)
 1. **Revisar una cotización vencida o rechazada:** hoy no se permite; hay que duplicarla.
