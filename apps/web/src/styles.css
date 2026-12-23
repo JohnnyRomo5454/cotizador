@@ -1165,3 +1165,92 @@ img.logo {
     margin-left: 0;
   }
 }
+
+/* Between the contractor and the customer */
+
+.badge.question {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.line-fields .check {
+  grid-column: 1 / -1;
+  margin-bottom: 0;
+  font-size: 0.875rem;
+}
+
+.check input {
+  flex: none;
+}
+
+.document .check {
+  margin: 0;
+}
+
+.paper {
+  margin-bottom: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+main.public {
+  max-width: 46rem;
+  padding-bottom: 3rem;
+}
+
+.demo-note {
+  font-size: 0.875rem;
+}
+
+.demo-note a {
+  color: inherit;
+  font-weight: 600;
+}
+
+.fingerprint {
+  font-family: ui-monospace, monospace;
+}
+
+.signature {
+  display: block;
+  width: 100%;
+  max-width: 20rem;
+  margin-bottom: 0.75rem;
+}
+
+.signature path {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.signature.pad {
+  max-width: 34rem;
+  margin: 0;
+  border: 1px dashed var(--control-line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  cursor: crosshair;
+  /* Drawing with a finger does not move the page. */
+  touch-action: none;
+}
+
+.questions,
+.messages {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.questions li + li {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.questions p {
+  margin-bottom: 0.25rem;
+}

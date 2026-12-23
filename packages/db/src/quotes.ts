@@ -3,15 +3,21 @@ import {
   calculateMargin,
   calculateQuote,
   calendarDateIn,
+  customerDocument,
   draftInputSchema,
+  fingerprintText,
+  localeSchema,
   quantityCheckSchema,
   QUOTE_STATUSES,
   searchKey,
   taxSchema,
   transition,
   unitSchema,
+  type AcceptanceInput,
+  type CustomerDocumentSource,
   type DraftInput,
   type DraftLine,
+  type Locale,
   type QuoteEvent,
   type QuoteEventType,
   type QuoteInput,
@@ -20,10 +26,12 @@ import {
   type QuoteTotals,
 } from "@ai-quotes/domain";
 import { z } from "zod";
+import { findAcceptance, insertAcceptance, type Acceptance } from "./acceptances.ts";
 import { getCompany } from "./companies.ts";
 import { getCustomer } from "./customers.ts";
 import type { TenantTransaction } from "./database.ts";
 import { DataError, TransitionError } from "./errors.ts";
+import { sha256Hex } from "./hash.ts";
 import { getPriceItem } from "./price-items.ts";
 import {
   integerColumn,
@@ -52,6 +60,8 @@ const lineSchema = z.object({
   /** Why the assistant proposed the line. Internal. */
   reason: z.string().nullable(),
   quantityCheck: quantityCheckSchema.nullable(),
+  /** The customer decides whether to add it. */
+  optional: z.boolean(),
 });
 export type StoredLine = z.infer<typeof lineSchema>;
 
@@ -61,6 +71,10 @@ const sentPartiesSchema = z.object({
   customerEmail: z.string().nullable(),
   customerPhone: z.string().nullable(),
   customerAddress: z.string(),
+  /** Where "today" was measured. */
+  timeZone: z.string().default("UTC"),
+  /** The picture stays the one that was sent, even if the company changes its logo. */
+  logo: z.object({ key: z.string(), type: z.string() }).nullable().default(null),
 });
 
 const quoteRowSchema = z.object({
@@ -76,6 +90,8 @@ const quoteRowSchema = z.object({
 const versionRowSchema = z.object({
   version: integerColumn,
   customerId: z.uuid(),
+  /** The language the customer reads it in. */
+  locale: localeSchema,
   title: z.string(),
   notes: z.string(),
   privateNotes: z.string(),
@@ -87,12 +103,17 @@ const versionRowSchema = z.object({
   validUntil: z.string().nullable(),
   /** Company and customer as they were when the version was sent. */
   sentParties: sentPartiesSchema.nullable(),
+  /** Hash of everything the customer was offered. `null` until it is sent. */
+  fingerprint: z.string().nullable(),
 });
 
 /** One version of a quote with its calculated amounts. */
 export type Quote = z.infer<typeof quoteRowSchema> &
   z.infer<typeof versionRowSchema> & {
     readonly lines: StoredLine[];
+    /** Who accepted this version, and with which optional lines. */
+    readonly acceptance: Acceptance | null;
+    /** With the optional lines the customer chose, once accepted. */
     readonly totals: QuoteTotals;
     /** Internal. Never shown to the customer or to employees. */
     readonly margin: QuoteMargin | null;
@@ -100,12 +121,13 @@ export type Quote = z.infer<typeof quoteRowSchema> &
 
 const QUOTE_COLUMNS = `id, number, status, current_version AS "currentVersion", revision,
   created_at AS "createdAt", updated_at AS "updatedAt"`;
-const VERSION_COLUMNS = `version, customer_id AS "customerId", title, notes,
+const VERSION_COLUMNS = `version, customer_id AS "customerId",
+  coalesce(locale, (SELECT locale FROM company)) AS locale, fingerprint, title, notes,
   private_notes AS "privateNotes", validity_days AS "validityDays", discount, taxes, deposit,
   sent_at AS "sentAt", valid_until::text AS "validUntil", sent_parties AS "sentParties"`;
 const LINE_COLUMNS = `id, price_item_id AS "priceItemId", description, unit,
   quantity_thousandths AS "quantityThousandths", unit_price_cents AS "unitPriceCents",
-  unit_cost_cents AS "unitCostCents", reason, quantity_check AS "quantityCheck"`;
+  unit_cost_cents AS "unitCostCents", reason, quantity_check AS "quantityCheck", optional`;
 
 function pricingInput(
   content: Pick<DraftInput, "discount" | "taxes" | "deposit">,
@@ -120,6 +142,7 @@ function pricingInput(
       unitPriceCents: line.unitPriceCents,
       unitCostCents: line.unitCostCents,
       quantityCheck: line.quantityCheck,
+      optional: line.optional,
     })),
     discount: content.discount,
     taxes: content.taxes,
@@ -159,12 +182,15 @@ export async function getQuote(
     ),
   );
   const input = pricingInput(content, lines);
+  const acceptance = await findAcceptance(tx, id, content.version);
+  const chosen = acceptance?.chosenLineIds ?? [];
   return {
     ...quote,
     ...content,
     lines,
-    totals: calculateQuote(input),
-    margin: calculateMargin(input),
+    acceptance,
+    totals: calculateQuote(input, chosen),
+    margin: calculateMargin(input, chosen),
   };
 }
 
@@ -197,6 +223,7 @@ async function resolveLine(
     unitCostCents: source?.unitCostCents ?? null,
     reason: line.reason ?? null,
     quantityCheck: line.quantityCheck ?? null,
+    optional: line.optional ?? false,
   };
 }
 
@@ -209,17 +236,17 @@ async function insertLines(
   if (lines.length === 0) return;
   await tx.query(
     `INSERT INTO quote_line (quote_id, version, position, id, price_item_id, description, unit,
-       quantity_thousandths, unit_price_cents, unit_cost_cents, reason, quantity_check)
+       quantity_thousandths, unit_price_cents, unit_cost_cents, reason, quantity_check, optional)
      SELECT $1, $2, position, (line->>'id')::uuid, (line->>'priceItemId')::uuid,
        line->>'description', line->>'unit', (line->>'quantityThousandths')::bigint,
        (line->>'unitPriceCents')::bigint, (line->>'unitCostCents')::bigint,
-       line->>'reason', line->>'quantityCheck'
+       line->>'reason', line->>'quantityCheck', (line->>'optional')::boolean
      FROM jsonb_array_elements($3::jsonb) WITH ORDINALITY AS item (line, position)`,
     [quoteId, version, JSON.stringify(lines)],
   );
 }
 
-type VersionContent = Omit<DraftInput, "lines">;
+type VersionContent = Omit<DraftInput, "lines" | "locale"> & { readonly locale: Locale };
 
 /** Writes a draft version and its lines, replacing what the version had. */
 async function writeVersion(
@@ -232,13 +259,14 @@ async function writeVersion(
   const { totalCents } = calculateQuote(pricingInput(content, lines));
   await tx.query(
     `INSERT INTO quote_version (quote_id, version, customer_id, title, notes, private_notes,
-       validity_days, discount, taxes, deposit, total_cents, search_text)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10::jsonb, $11, $12)
+       validity_days, discount, taxes, deposit, total_cents, search_text, locale)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10::jsonb, $11, $12, $13)
      ON CONFLICT (tenant_id, quote_id, version) DO UPDATE SET
        customer_id = excluded.customer_id, title = excluded.title, notes = excluded.notes,
        private_notes = excluded.private_notes, validity_days = excluded.validity_days,
        discount = excluded.discount, taxes = excluded.taxes, deposit = excluded.deposit,
-       total_cents = excluded.total_cents, search_text = excluded.search_text`,
+       total_cents = excluded.total_cents, search_text = excluded.search_text,
+       locale = excluded.locale`,
     [
       quoteId,
       version,
@@ -252,13 +280,18 @@ async function writeVersion(
       content.deposit === null ? null : JSON.stringify(content.deposit),
       totalCents,
       searchKey(content.title),
+      content.locale,
     ],
   );
   await tx.query("DELETE FROM quote_line WHERE quote_id = $1 AND version = $2", [quoteId, version]);
   await insertLines(tx, quoteId, version, lines);
 }
 
-export type HistoryType = "created" | "duplicated" | "sent" | "viewed" | "accepted" | "declined" | "expired" | "revised";
+const HISTORY_TYPES = [
+  "created", "duplicated", "sent", "viewed", "accepted", "declined", "expired", "revised",
+  "emailed", "reminded", "asked", "answered", "link_revoked",
+] as const;
+export type HistoryType = (typeof HISTORY_TYPES)[number];
 
 const HISTORY_TYPE: Readonly<Record<QuoteEventType, HistoryType>> = {
   send: "sent",
@@ -269,16 +302,17 @@ const HISTORY_TYPE: Readonly<Record<QuoteEventType, HistoryType>> = {
   revise: "revised",
 };
 
-async function recordEvent(
+export async function recordEvent(
   tx: TenantTransaction,
   quoteId: string,
   version: number,
   type: HistoryType,
   actor: Actor,
+  note: string | null = null,
 ): Promise<void> {
   await tx.query(
-    "INSERT INTO event (quote_id, version, type, user_id, occurred_at) VALUES ($1, $2, $3, $4, $5)",
-    [quoteId, version, type, actor.userId, actor.now.toISOString()],
+    "INSERT INTO event (quote_id, version, type, user_id, occurred_at, note) VALUES ($1, $2, $3, $4, $5, $6)",
+    [quoteId, version, type, actor.userId, actor.now.toISOString(), note],
   );
 }
 
@@ -320,6 +354,7 @@ export async function createQuote(
   const company = await getCompany(tx);
   const content = {
     customerId: input.customerId,
+    locale: company.locale,
     title: input.title,
     notes: "",
     privateNotes: "",
@@ -342,11 +377,12 @@ export async function saveDraft(
   input: DraftInput,
   actor: Actor,
 ): Promise<Quote> {
-  const { lines: draftLines, ...content } = draftInputSchema.parse(input);
+  const { lines: draftLines, locale, ...draft } = draftInputSchema.parse(input);
   const locked = await lockQuote(tx, id);
   if (locked.status !== "draft") throw new DataError("quote_not_editable");
   if (locked.revision !== revision) throw new DataError("changed_by_someone_else");
   const current = await getQuote(tx, id);
+  const content = { ...draft, locale: locale ?? current.locale };
   if (content.customerId !== current.customerId) await requireActiveCustomer(tx, content.customerId);
 
   const previous = new Map(current.lines.map((line) => [line.id, line]));
@@ -364,6 +400,7 @@ export async function saveDraft(
 function contentOf(quote: Quote): VersionContent {
   return {
     customerId: quote.customerId,
+    locale: quote.locale,
     title: quote.title,
     notes: quote.notes,
     privateNotes: quote.privateNotes,
@@ -387,22 +424,66 @@ export async function duplicateQuote(
   return insertQuote(tx, ids.id, contentOf(source), lines, "duplicated", actor);
 }
 
+/** Accepting is not here because it needs a record of who and what: see `acceptQuote`. */
 export interface ChangeRequest {
-  readonly type: QuoteEventType;
+  readonly type: Exclude<QuoteEventType, "accept">;
   readonly version: number;
+  /** Why, in the customer's words. */
+  readonly note?: string;
 }
 
 /**
- * Applies a lifecycle event: send, view, accept, decline, expire or revise.
+ * What a sent version offers the customer, exactly as it was sent.
+ *
+ * @throws {DataError} `quote_not_sent` while it is a draft.
+ */
+export function customerSource(quote: Quote): CustomerDocumentSource {
+  const { sentAt, sentParties } = quote;
+  if (sentAt === null || sentParties === null) throw new DataError("quote_not_sent");
+  return {
+    locale: quote.locale,
+    companyName: sentParties.companyName,
+    customerName: sentParties.customerName,
+    customerAddress: sentParties.customerAddress,
+    number: quote.number,
+    version: quote.version,
+    title: quote.title,
+    notes: quote.notes,
+    sentOn: calendarDateIn(sentParties.timeZone, sentAt),
+    validUntil: quote.validUntil,
+    validityDays: quote.validityDays,
+    lines: quote.lines,
+    discount: quote.discount,
+    taxes: quote.taxes,
+    deposit: quote.deposit,
+  };
+}
+
+/** Calculated again from what is stored, so it also shows if something was changed behind the app. */
+export function fingerprintOf(quote: Quote): Promise<string> {
+  return sha256Hex(fingerprintText(customerSource(quote), quote.sentParties?.logo?.key ?? null));
+}
+
+/**
+ * Applies a lifecycle event: send, view, decline, expire or revise.
  *
  * A repeated event returns the quote as it is and records nothing.
  *
  * @throws {TransitionError} when the lifecycle does not allow it.
  */
-export async function changeQuote(
+export function changeQuote(
   tx: TenantTransaction,
   id: string,
   change: ChangeRequest,
+  actor: Actor,
+): Promise<Quote> {
+  return applyChange(tx, id, change, actor);
+}
+
+async function applyChange(
+  tx: TenantTransaction,
+  id: string,
+  change: Omit<ChangeRequest, "type"> & { readonly type: QuoteEventType },
   actor: Actor,
 ): Promise<Quote> {
   const locked = await lockQuote(tx, id);
@@ -424,6 +505,8 @@ export async function changeQuote(
   if (result.outcome === "unchanged") return quote;
 
   if (change.type === "send") {
+    // Whatever the customer ends up choosing has to be an amount that can be written.
+    calculateQuote(pricingInput(quote, quote.lines), quote.lines.map((line) => line.id));
     const customer = await getCustomer(tx, quote.customerId);
     const parties: z.infer<typeof sentPartiesSchema> = {
       companyName: company.name,
@@ -431,11 +514,19 @@ export async function changeQuote(
       customerEmail: customer.email,
       customerPhone: customer.phone,
       customerAddress: customer.address,
+      timeZone: company.timeZone,
+      logo: company.logo,
     };
+    const fingerprint = await fingerprintOf({
+      ...quote,
+      sentAt: actor.now,
+      validUntil: result.state.validUntil,
+      sentParties: parties,
+    });
     // The list shows the name as it was sent, so the search has to find it too.
     await tx.query(
       `UPDATE quote_version SET sent_at = $1, valid_until = $2::date, sent_parties = $3::jsonb,
-         search_text = $6
+         search_text = $6, fingerprint = $7
        WHERE quote_id = $4 AND version = $5`,
       [
         actor.now.toISOString(),
@@ -444,6 +535,7 @@ export async function changeQuote(
         id,
         quote.version,
         searchKey(`${quote.title} ${customer.name}`),
+        fingerprint,
       ],
     );
   }
@@ -455,8 +547,106 @@ export async function changeQuote(
      WHERE id = $4`,
     [result.state.status, result.state.version, actor.now.toISOString(), id],
   );
-  await recordEvent(tx, id, change.version, HISTORY_TYPE[change.type], actor);
+  await recordEvent(tx, id, change.version, HISTORY_TYPE[change.type], actor, change.note ?? null);
   return getQuote(tx, id);
+}
+
+/**
+ * Sends the draft exactly as the contractor reviewed it: if someone saved it
+ * again in the meantime, nothing is sent. Repeating it returns the quote.
+ *
+ * @throws {TransitionError} when something is still missing.
+ * @throws {DataError} `changed_by_someone_else`.
+ */
+export async function sendQuote(
+  tx: TenantTransaction,
+  id: string,
+  reviewed: { readonly version: number; readonly revision: number },
+  actor: Actor,
+): Promise<{ readonly quote: Quote; readonly isNew: boolean }> {
+  const locked = await lockQuote(tx, id);
+  const isNew = locked.status === "draft" && locked.currentVersion === reviewed.version;
+  if (isNew && locked.revision !== reviewed.revision) throw new DataError("changed_by_someone_else");
+  return { quote: await applyChange(tx, id, { type: "send", version: reviewed.version }, actor), isNew };
+}
+
+/** Whoever answers has seen the quote, even if the page could not say so before. */
+async function markViewed(tx: TenantTransaction, id: string, version: number, actor: Actor): Promise<void> {
+  const { status, currentVersion } = await lockQuote(tx, id);
+  if (status === "sent" && currentVersion === version) await applyChange(tx, id, { type: "view", version }, actor);
+}
+
+const sameIds = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((id) => b.includes(id));
+
+/**
+ * Accepts one exact version, with the optional lines the customer chose. The
+ * state, the record and the event are written together or not at all.
+ *
+ * Repeating the same acceptance returns it. The total is calculated here; the
+ * one the customer saw only serves to refuse when they do not agree.
+ *
+ * @throws {TransitionError} when the lifecycle does not allow it.
+ * @throws {DataError} `already_accepted`, `total_changed` or `version_altered`.
+ */
+export async function acceptQuote(
+  tx: TenantTransaction,
+  id: string,
+  input: AcceptanceInput & { readonly version: number },
+  actor: Actor,
+): Promise<{ readonly quote: Quote; readonly isNew: boolean }> {
+  const { version, chosenLineIds, signerName, signature } = input;
+  await lockQuote(tx, id);
+  const offered = await getQuote(tx, id, version);
+  if (offered.acceptance !== null) {
+    const { acceptance } = offered;
+    const isRepeat =
+      acceptance.signerName === signerName &&
+      JSON.stringify(acceptance.signature) === JSON.stringify(signature) &&
+      sameIds(acceptance.chosenLineIds, chosenLineIds);
+    if (!isRepeat) throw new DataError("already_accepted");
+    return { quote: offered, isNew: false };
+  }
+  await markViewed(tx, id, version, actor);
+  await applyChange(tx, id, { type: "accept", version }, actor);
+
+  const { totalCents } = customerDocument(customerSource(offered), chosenLineIds).totals;
+  if (totalCents !== input.totalCents) throw new DataError("total_changed");
+  const fingerprint = await fingerprintOf(offered);
+  if (offered.fingerprint !== null && offered.fingerprint !== fingerprint) throw new DataError("version_altered");
+  await insertAcceptance(tx, {
+    quoteId: id, version, signerName, signature, chosenLineIds, totalCents, fingerprint, acceptedAt: actor.now,
+  });
+  return { quote: await getQuote(tx, id), isNew: true };
+}
+
+export async function declineQuote(
+  tx: TenantTransaction,
+  id: string,
+  input: { readonly version: number; readonly reason: string },
+  actor: Actor,
+): Promise<Quote> {
+  await markViewed(tx, id, input.version, actor);
+  return applyChange(tx, id, { type: "decline", version: input.version, note: input.reason }, actor);
+}
+
+/** Closes the quotes whose last valid day has passed. Returns how many. */
+export async function expireQuotes(tx: TenantTransaction, now: Date): Promise<number> {
+  const { timeZone } = await getCompany(tx);
+  const past = parseRows(
+    z.object({ id: z.uuid(), version: integerColumn }),
+    await tx.query(
+      `SELECT q.id, q.current_version AS version FROM quote q
+       JOIN quote_version v ON v.tenant_id = q.tenant_id AND v.quote_id = q.id AND v.version = q.current_version
+       WHERE q.status IN ('sent', 'viewed') AND v.valid_until < $1::date
+       ORDER BY q.number FOR UPDATE OF q`,
+      [calendarDateIn(timeZone, now)],
+    ),
+  );
+  for (const { id, version } of past) {
+    await applyChange(tx, id, { type: "expire", version }, { userId: null, now });
+  }
+  return past.length;
 }
 
 const summarySchema = z.object({
@@ -470,8 +660,16 @@ const summarySchema = z.object({
   totalCents: integerColumn,
   validUntil: z.string().nullable(),
   updatedAt: timestampColumn,
+  /** Questions of the customer that nobody has answered yet. */
+  openQuestions: integerColumn,
 });
 export type QuoteSummary = z.infer<typeof summarySchema>;
+
+/** What was agreed, once accepted: the optional lines that were chosen are in it. */
+const AGREED_TOTAL = `coalesce(
+  (SELECT a.total_cents FROM acceptance a
+   WHERE (a.tenant_id, a.quote_id, a.version) = (v.tenant_id, v.quote_id, v.version)),
+  v.total_cents)`;
 
 export interface QuoteFilter {
   readonly search: string;
@@ -497,8 +695,10 @@ export async function listQuotes(
   const items = await tx.query(
     `SELECT q.id, q.number, q.status, v.version, v.title, v.customer_id AS "customerId",
        coalesce(v.sent_parties->>'customerName', c.name) AS "customerName",
-       v.total_cents AS "totalCents", v.valid_until::text AS "validUntil",
-       q.updated_at AS "updatedAt"
+       ${AGREED_TOTAL} AS "totalCents", v.valid_until::text AS "validUntil",
+       q.updated_at AS "updatedAt",
+       (SELECT count(*) FROM question u WHERE u.tenant_id = q.tenant_id AND u.quote_id = q.id
+          AND u.answer IS NULL) AS "openQuestions"
      ${from} ORDER BY q.number DESC LIMIT $4 OFFSET $5`,
     [...params, page.limit, page.offset],
   );
@@ -518,7 +718,7 @@ export async function summarizeQuotes(tx: TenantTransaction): Promise<QuoteSumma
   const rows = parseRows(
     z.object({ status: z.enum(QUOTE_STATUSES), count: integerColumn, totalCents: integerColumn }),
     await tx.query(
-      `SELECT q.status, count(*) AS count, sum(v.total_cents) AS "totalCents"
+      `SELECT q.status, count(*) AS count, sum(${AGREED_TOTAL}) AS "totalCents"
        FROM quote q
        JOIN quote_version v ON v.tenant_id = q.tenant_id AND v.quote_id = q.id AND v.version = q.current_version
        GROUP BY q.status`,
@@ -540,8 +740,10 @@ export async function lockDraft(tx: TenantTransaction, id: string): Promise<void
 
 const eventSchema = z.object({
   version: integerColumn,
-  type: z.enum(["created", "duplicated", "sent", "viewed", "accepted", "declined", "expired", "revised"]),
+  type: z.enum(HISTORY_TYPES),
   userName: z.string().nullable(),
+  /** The reason of whoever declined. */
+  note: z.string().nullable(),
   occurredAt: timestampColumn,
 });
 export type HistoryEntry = z.infer<typeof eventSchema>;
@@ -552,7 +754,7 @@ export async function listHistory(tx: TenantTransaction, quoteId: string): Promi
   return parseRows(
     eventSchema,
     await tx.query(
-      `SELECT e.version, e.type, u.name AS "userName", e.occurred_at AS "occurredAt"
+      `SELECT e.version, e.type, u.name AS "userName", e.note, e.occurred_at AS "occurredAt"
        FROM event e LEFT JOIN "user" u ON u.tenant_id = e.tenant_id AND u.id = e.user_id
        WHERE e.quote_id = $1 ORDER BY e.sequence`,
       [quoteId],

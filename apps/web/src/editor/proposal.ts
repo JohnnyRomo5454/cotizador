@@ -45,6 +45,7 @@ export function placeDraft(
       costCents: line.unitCostCents ?? null,
       reason: line.reason,
       quantityCheck: line.quantityCheck,
+      optional: false,
     };
     return present.has(sameWork(form)) ? { ...form, quantityCheck: form.quantityCheck ?? "repeated" } : form;
   });

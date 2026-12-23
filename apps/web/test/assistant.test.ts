@@ -24,7 +24,7 @@ const unlisted = (description: string) =>
   proposed({ priceItemId: null, description, unit: "lump_sum", unitPriceCents: null, unitCostCents: null });
 const mine = (changes: Partial<LineForm> = {}): LineForm => ({
   id: id(), priceItemId: null, description: "My own line", unit: "each", quantity: "2", price: "10", costCents: null,
-  reason: null, quantityCheck: null, ...changes,
+  reason: null, quantityCheck: null, optional: false, ...changes,
 });
 const quote = (lines: LineForm[]): QuoteForm => ({
   customerId: id(), title: "Job", notes: "", privateNotes: "", validityDays: "30", lines, taxes: [],
@@ -83,7 +83,7 @@ describe("putting a draft in the quote", () => {
   it("still opens text that this device kept before the assistant existed", () => {
     const { reason: _reason, quantityCheck: _check, ...old } = mine();
     const backup = backupSchema.parse({ revision: 1, sent: null, form: { ...quote([]), lines: [old] } });
-    expect(backup.form.lines[0]).toMatchObject({ reason: null, quantityCheck: null });
+    expect(backup.form.lines[0]).toMatchObject({ reason: null, quantityCheck: null, optional: false });
   });
 });
 

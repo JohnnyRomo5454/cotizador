@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
-import { useApp } from "../context.ts";
+import { useTexts } from "../context.ts";
 import { errorText } from "../i18n/index.ts";
 import type { Resource } from "./hooks.ts";
 
@@ -118,9 +118,54 @@ export function SelectField({ label, value, onValue, options, className, hideLab
   );
 }
 
+export function CheckField({ label, checked, onChecked, disabled }: {
+  label: string;
+  checked: boolean;
+  onChecked: (checked: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <label className="check">
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled ?? false}
+        onChange={(event) => {
+          onChecked(event.target.checked);
+        }}
+      />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+type TextAreaProps = Omit<FieldProps, "children"> & {
+  readonly value: string;
+  readonly onValue: (value: string) => void;
+  readonly maxLength: number;
+};
+
+export function TextAreaField({ value, onValue, maxLength, ...field }: TextAreaProps) {
+  return (
+    <Field {...field}>
+      {(ids) => (
+        <textarea
+          {...ids}
+          rows={3}
+          maxLength={maxLength}
+          value={value}
+          onChange={(event) => {
+            onValue(event.target.value);
+          }}
+        />
+      )}
+    </Field>
+  );
+}
+
 /** A modal dialog. The browser keeps focus inside, closes on Escape and returns focus. */
 export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
-  const { t } = useApp();
+  const { t } = useTexts();
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   useEffect(() => {
@@ -156,7 +201,7 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
 }
 
 export function ErrorNote({ code }: { code: string | null }) {
-  const { t } = useApp();
+  const { t } = useTexts();
   return code === null ? null : (
     <p className="notice danger" role="alert">
       {errorText(t, code)}
@@ -166,7 +211,7 @@ export function ErrorNote({ code }: { code: string | null }) {
 
 /** Shows loading and failure, and the content once there is data. */
 export function Loaded<T>({ resource, children }: { resource: Resource<T>; children: (data: T) => ReactNode }) {
-  const { t } = useApp();
+  const { t } = useTexts();
   if (resource.error !== null) {
     return (
       <div className="state">

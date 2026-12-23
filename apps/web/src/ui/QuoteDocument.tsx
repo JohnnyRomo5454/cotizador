@@ -1,12 +1,70 @@
-import { formatMoney, formatPercent, formatQuantity, type CustomerDocument, type Locale } from "@ai-quotes/domain";
-import { dictionaries, formatDate } from "../i18n/index.ts";
+import {
+  DOCUMENT_TEXT,
+  formatCalendarDate,
+  formatMoney,
+  formatPercent,
+  formatQuantity,
+  type CustomerDocument,
+} from "@ai-quotes/domain";
+import type { ReactNode } from "react";
 
-/** The quote as the customer reads it, in the company's language. */
-export function QuoteDocument({ quote, locale, logoUrl }: { quote: CustomerDocument; locale: Locale; logoUrl: string | null }) {
-  const t = dictionaries[locale];
-  const d = t.document;
+interface Props {
+  readonly quote: CustomerDocument;
+  readonly logoUrl: string | null;
+  /** The customer already decided about the optional lines. */
+  readonly isAccepted?: boolean;
+  /** Lets the reader choose the optional lines. Without it they are only shown. */
+  readonly choice?: {
+    readonly note: string;
+    readonly label: (name: string) => string;
+    readonly chosen: readonly string[];
+    readonly onChange: (id: string, chosen: boolean) => void;
+  };
+}
+
+/** The quote as the customer reads it, in the language of the quote. */
+export function QuoteDocument({ quote, logoUrl, isAccepted = false, choice }: Props) {
+  const { locale, totals } = quote;
+  const d = DOCUMENT_TEXT[locale];
   const money = (cents: number) => formatMoney(cents, locale);
-  const { totals } = quote;
+  const fixed = quote.lines.filter((line) => !line.optional);
+  const optional = quote.lines.filter((line) => line.optional);
+
+  const table = (label: string, lines: CustomerDocument["lines"], before?: (line: (typeof lines)[number]) => ReactNode) => (
+    <table aria-label={label}>
+      <thead>
+        <tr>
+          <th scope="col">{d.item}</th>
+          <th scope="col" className="number">
+            {d.quantity}
+          </th>
+          <th scope="col" className="number">
+            {d.price}
+          </th>
+          <th scope="col" className="number">
+            {d.amount}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {lines.map((line) => (
+          <tr key={line.id}>
+            <td>{before === undefined ? line.description : before(line)}</td>
+            <td className="number" data-label={d.quantity}>
+              {formatQuantity(line.quantityThousandths, locale)} {d.units[line.unit]}
+            </td>
+            <td className="number" data-label={d.price}>
+              {line.unitPriceCents === null ? d.priceToConfirm : money(line.unitPriceCents)}
+            </td>
+            <td className="number" data-label={d.amount}>
+              {line.totalCents === null ? "—" : money(line.totalCents)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+
   return (
     <article className="document" lang={locale}>
       <header>
@@ -15,48 +73,43 @@ export function QuoteDocument({ quote, locale, logoUrl }: { quote: CustomerDocum
           <p className="company">{quote.companyName}</p>
           <p>
             {d.quote} #{quote.number}
-            {quote.version > 1 && ` · ${t.editor.version(quote.version)}`}
+            {quote.version > 1 && ` · ${d.version(quote.version)}`}
           </p>
         </div>
       </header>
       <p className="hint">{d.preparedFor}</p>
       <p>
         <strong>{quote.customerName}</strong>
-        {quote.customerAddress !== "" && <span className="block">{quote.customerAddress}</span>}
+        {quote.customerAddress !== "" && <span className="block pre">{quote.customerAddress}</span>}
       </p>
       <h3>{quote.title}</h3>
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">{d.item}</th>
-            <th scope="col" className="number">
-              {d.quantity}
-            </th>
-            <th scope="col" className="number">
-              {d.price}
-            </th>
-            <th scope="col" className="number">
-              {d.amount}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {quote.lines.map((line) => (
-            <tr key={line.id}>
-              <td>{line.description}</td>
-              <td className="number" data-label={d.quantity}>
-                {formatQuantity(line.quantityThousandths, locale)} {t.units[line.unit]}
-              </td>
-              <td className="number" data-label={d.price}>
-                {line.unitPriceCents === null ? d.priceToConfirm : money(line.unitPriceCents)}
-              </td>
-              <td className="number" data-label={d.amount}>
-                {line.totalCents === null ? "—" : money(line.totalCents)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {fixed.length > 0 && table(quote.title, fixed)}
+      {optional.length > 0 && (
+        <>
+          <h3>{d.optionalItems}</h3>
+          <p className="hint">{choice === undefined ? d.optionalNote : choice.note}</p>
+          {table(d.optionalItems, optional, (line) =>
+            choice === undefined ? (
+              <>
+                {line.description}
+                {isAccepted && <span className="block hint">{line.included ? d.added : d.notAdded}</span>}
+              </>
+            ) : (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  aria-label={choice.label(line.description)}
+                  checked={choice.chosen.includes(line.id)}
+                  onChange={(event) => {
+                    choice.onChange(line.id, event.target.checked);
+                  }}
+                />
+                <span>{line.description}</span>
+              </label>
+            ),
+          )}
+        </>
+      )}
       <dl className="sums">
         <div>
           <dt>{d.subtotal}</dt>
@@ -78,7 +131,7 @@ export function QuoteDocument({ quote, locale, logoUrl }: { quote: CustomerDocum
         ))}
         <div className="total">
           <dt>{d.total}</dt>
-          <dd>{money(totals.totalCents)}</dd>
+          <dd data-testid="document-total">{money(totals.totalCents)}</dd>
         </div>
         {totals.suggestedDepositCents > 0 && (
           <div>
@@ -94,7 +147,7 @@ export function QuoteDocument({ quote, locale, logoUrl }: { quote: CustomerDocum
         </>
       )}
       <p className="hint">
-        {quote.validUntil === null ? d.validFor(quote.validityDays) : d.validUntil(formatDate(quote.validUntil, locale))}
+        {quote.validUntil === null ? d.validFor(quote.validityDays) : d.validUntil(formatCalendarDate(quote.validUntil, locale))}
       </p>
     </article>
   );

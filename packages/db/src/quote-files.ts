@@ -1,6 +1,5 @@
 import { z } from "zod";
 import type { TenantTransaction } from "./database.ts";
-import { DataError } from "./errors.ts";
 import { integerColumn, parseRow, parseRows, timestampColumn } from "./rows.ts";
 
 const attachmentSchema = z.object({
@@ -63,6 +62,7 @@ const publicLinkSchema = z.object({
   id: z.uuid(),
   quoteId: z.uuid(),
   version: integerColumn,
+  createdAt: timestampColumn.nullable(),
   expiresAt: timestampColumn,
   revokedAt: timestampColumn.nullable(),
 });
@@ -74,16 +74,20 @@ export interface NewPublicLink {
   readonly version: number;
   /** Only the hash is stored, so a copy of the database does not open any quote. */
   readonly tokenHash: string;
+  readonly createdAt: Date;
   readonly expiresAt: Date;
 }
 
 export async function createPublicLink(tx: TenantTransaction, link: NewPublicLink): Promise<void> {
   await tx.query(
-    `INSERT INTO public_link (id, quote_id, version, token_hash, expires_at)
-     VALUES ($1, $2, $3, $4, $5)`,
-    [link.id, link.quoteId, link.version, link.tokenHash, link.expiresAt.toISOString()],
+    `INSERT INTO public_link (id, quote_id, version, token_hash, created_at, expires_at)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [link.id, link.quoteId, link.version, link.tokenHash, link.createdAt.toISOString(), link.expiresAt.toISOString()],
   );
 }
+
+const LINK_COLUMNS = `id, quote_id AS "quoteId", version, created_at AS "createdAt",
+  expires_at AS "expiresAt", revoked_at AS "revokedAt"`;
 
 /** The link behind a token, or `null` when it is unknown, expired or revoked. */
 export async function findOpenPublicLink(
@@ -93,62 +97,29 @@ export async function findOpenPublicLink(
 ): Promise<PublicLink | null> {
   const [link] = parseRows(
     publicLinkSchema,
-    await tx.query(
-      `SELECT id, quote_id AS "quoteId", version, expires_at AS "expiresAt", revoked_at AS "revokedAt"
-       FROM public_link WHERE token_hash = $1`,
-      [tokenHash],
-    ),
+    await tx.query(`SELECT ${LINK_COLUMNS} FROM public_link WHERE token_hash = $1`, [tokenHash]),
   );
   if (link === undefined) return null;
   return link.revokedAt === null && link.expiresAt > now ? link : null;
 }
 
-/** Revoking twice keeps the first date. */
-export async function revokePublicLink(tx: TenantTransaction, id: string, now: Date): Promise<void> {
-  await tx.query("UPDATE public_link SET revoked_at = coalesce(revoked_at, $1) WHERE id = $2", [
-    now.toISOString(),
-    id,
-  ]);
-}
-
-const acceptanceSchema = z.object({
-  quoteId: z.uuid(),
-  version: integerColumn,
-  signerName: z.string(),
-  acceptedAt: timestampColumn,
-});
-export type Acceptance = z.infer<typeof acceptanceSchema>;
-
-export async function getAcceptance(tx: TenantTransaction, quoteId: string): Promise<Acceptance> {
-  return parseRow(
-    acceptanceSchema,
+/** Every link of a quote, newest first. What opens them is not stored, so it cannot be shown again. */
+export async function listPublicLinks(tx: TenantTransaction, quoteId: string): Promise<PublicLink[]> {
+  return parseRows(
+    publicLinkSchema,
     await tx.query(
-      `SELECT quote_id AS "quoteId", version, signer_name AS "signerName", accepted_at AS "acceptedAt"
-       FROM acceptance WHERE quote_id = $1`,
+      `SELECT ${LINK_COLUMNS} FROM public_link WHERE quote_id = $1 ORDER BY created_at DESC NULLS LAST, id`,
       [quoteId],
     ),
   );
 }
 
-/**
- * Records who accepted a quote. The first record stays: a repeat of the same
- * version returns it, and another version is refused.
- */
-export async function recordAcceptance(
-  tx: TenantTransaction,
-  acceptance: Acceptance,
-): Promise<Acceptance> {
-  await tx.query(
-    `INSERT INTO acceptance (quote_id, version, signer_name, accepted_at)
-     VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
-    [
-      acceptance.quoteId,
-      acceptance.version,
-      acceptance.signerName,
-      acceptance.acceptedAt.toISOString(),
-    ],
+/** Turns off every link of a quote. Returns how many were still working; doing it twice changes nothing. */
+export async function revokePublicLinks(tx: TenantTransaction, quoteId: string, now: Date): Promise<number> {
+  const revoked = await tx.query(
+    `UPDATE public_link SET revoked_at = $1 WHERE quote_id = $2 AND revoked_at IS NULL AND expires_at > $1
+     RETURNING id`,
+    [now.toISOString(), quoteId],
   );
-  const stored = await getAcceptance(tx, acceptance.quoteId);
-  if (stored.version !== acceptance.version) throw new DataError("changed_by_someone_else");
-  return stored;
+  return revoked.length;
 }

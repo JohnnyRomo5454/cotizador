@@ -6,6 +6,7 @@ import {
   type TenantId,
 } from "@ai-quotes/domain";
 import {
+  acceptQuote,
   createCompany,
   createCustomer,
   createPriceItem,
@@ -108,6 +109,17 @@ export function listLine(company: TestCompany, id = newId()): DraftInput["lines"
     unit: "sq_ft",
     quantityThousandths: 10_000,
   };
+}
+
+/** An acceptance with a typed name and nothing optional. */
+export function accept(
+  company: TestCompany,
+  quoteId: string,
+  overrides: Partial<Parameters<typeof acceptQuote>[2]> = {},
+  now = NOW,
+) {
+  const input = { version: 1, chosenLineIds: [], totalCents: 2_750, signerName: "Ana Tester", signature: null, ...overrides };
+  return company.run((tx) => acceptQuote(tx, quoteId, input, { userId: null, now }));
 }
 
 export function startQuote(company: TestCompany): Promise<Quote> {

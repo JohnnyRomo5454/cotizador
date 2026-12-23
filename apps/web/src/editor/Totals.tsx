@@ -22,6 +22,7 @@ export function Totals({ live, lines, taxes }: Props) {
   const { totals, margin } = live;
   const issueText = (issue: (typeof totals.issues)[number]) => {
     if (issue.code === "no_lines") return t.editor.issueNoLines;
+    if (issue.code === "only_optional_lines") return t.editor.issueOnlyOptional;
     if (issue.code === "discount_exceeds_subtotal") return t.editor.issueDiscount;
     const index = lines.findIndex((line) => line.id === issue.lineId);
     const name = lines[index]?.description.trim() ?? "";
@@ -60,6 +61,7 @@ export function Totals({ live, lines, taxes }: Props) {
           </div>
         )}
       </dl>
+      {lines.some((line) => line.optional) && <p className="hint">{t.editor.optionalNote}</p>}
       {user.role === "owner" && (
         <div className="margin">
           <p>

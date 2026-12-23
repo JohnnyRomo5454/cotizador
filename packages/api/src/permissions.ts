@@ -14,6 +14,7 @@ const PERMISSIONS = {
   "costs:read": ["owner"],
   "quotes:read": ["owner", "employee"],
   "quotes:write": ["owner", "employee"],
+  "quotes:send": ["owner"],
   "ai:use": ["owner", "employee"],
   "ai:usage": ["owner"],
 } as const satisfies Record<string, readonly Role[]>;

@@ -1,7 +1,7 @@
-import type { FileStorage } from "@ai-quotes/adapters";
+import type { FileStorage, Mailer, RenderQuotePdf } from "@ai-quotes/adapters";
 import type { DraftModel } from "@ai-quotes/ai";
 import { findSessionUser, type Actor, type AiLimits, type TenantDatabase, type TenantTransaction, type User } from "@ai-quotes/db";
-import { removeImageMetadata, sniffImageType, type TenantId } from "@ai-quotes/domain";
+import { IMAGE_TYPES, removeImageMetadata, sniffImageType, type ImageType, type TenantId } from "@ai-quotes/domain";
 import type { Context, MiddlewareHandler } from "hono";
 import { z } from "zod";
 import { ApiError, invalidInput } from "./errors.ts";
@@ -18,8 +18,24 @@ export interface AppDependencies {
   readonly demoTenantId: TenantId | null;
   /** The model that drafts quotes and what each company may use, or `null` to write them by hand. */
   readonly assistant: { readonly model: DraftModel; readonly limits: AiLimits } | null;
+  readonly renderPdf: RenderQuotePdf;
+  /** The address a customer opens, given what the link has to carry. */
+  readonly publicUrl: (token: string) => string;
+  /** How email goes out, or `null` to share links by hand. `isDemo` keeps a copy instead of delivering. */
+  readonly mail: { readonly mailer: Mailer; readonly isDemo: boolean } | null;
+  /** Told after each event is saved, once. The history of the quote is the record; this is only a notice. */
+  readonly onQuoteEvent?: (event: QuoteNotice) => void;
   /** Receives unexpected failures. The caller of the API never sees them. */
   readonly onUnexpectedError: (error: unknown) => void;
+}
+
+export interface QuoteNotice {
+  readonly type: "quote.accepted";
+  readonly tenantId: TenantId;
+  readonly quoteId: string;
+  readonly version: number;
+  readonly totalCents: number;
+  readonly occurredAt: Date;
 }
 
 export interface Session {
@@ -29,6 +45,8 @@ export interface Session {
 }
 
 export interface AppEnv {
+  /** Who is calling, as seen by whatever runs the app. Unknown inside a browser. */
+  Bindings: { readonly clientAddress?: string };
   Variables: { session: Session };
 }
 export type AppContext = Context<AppEnv>;
@@ -38,11 +56,25 @@ export const BODY_LIMIT = 1024 * KIBIBYTE;
 export const IMPORT_BODY_LIMIT = 4 * BODY_LIMIT;
 export const PHOTO_BODY_LIMIT = 4 * BODY_LIMIT;
 export const LOGO_BODY_LIMIT = BODY_LIMIT;
+/** Room for a drawn name. Anyone can call the public routes, so they take no more than they need. */
+export const PUBLIC_BODY_LIMIT = 128 * KIBIBYTE;
+
+const bindingsSchema = z.object({ clientAddress: z.string().min(1) });
+
+/** Whoever runs the app may not say, and then everyone counts as one. */
+export function clientAddress(c: AppContext): string {
+  return bindingsSchema.safeParse(c.env).data?.clientAddress ?? "unknown";
+}
+
+/** Travels in a header, so it is never part of an address that gets logged. */
+export function bearerToken(c: AppContext): string {
+  return /^Bearer (\S+)$/.exec(c.req.header("authorization") ?? "")?.[1] ?? "";
+}
 
 export function signedIn(deps: AppDependencies): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const refused = new ApiError(401, "unauthenticated", "Please sign in to continue.");
-    const token = /^Bearer (\S+)$/.exec(c.req.header("authorization") ?? "")?.[1] ?? "";
+    const token = bearerToken(c);
     const tenantId = tenantOfToken(token);
     if (tenantId === null) throw refused;
     const tokenHash = await hashToken(token);
@@ -116,12 +148,12 @@ export async function readBytes(request: Request, limit: number): Promise<Uint8A
  * What the camera wrote in it, such as the place, is removed here, so it is
  * never stored even if the picture did not come from the app.
  */
-export async function readImage(c: AppContext, limit: number) {
+export async function readImage(c: AppContext, limit: number, allowed: readonly ImageType[] = IMAGE_TYPES) {
   const original = await readBytes(c.req.raw, limit);
   const type = sniffImageType(original);
   const bytes = removeImageMetadata(original);
-  if (type === null || bytes === null) {
-    throw new ApiError(422, "unsupported_file", "Choose a JPEG, PNG or WebP picture.");
+  if (type === null || bytes === null || !allowed.includes(type)) {
+    throw new ApiError(422, "unsupported_file", "Choose a JPEG or PNG picture.");
   }
   return { bytes, type };
 }
@@ -130,6 +162,17 @@ export async function readImage(c: AppContext, limit: number) {
 export function imageResponse(bytes: Uint8Array, type: string): Response {
   return new Response(bytes.slice(), {
     headers: { "content-type": type, "x-content-type-options": "nosniff" },
+  });
+}
+
+/** Always a download with a plain name, never a page of ours. */
+export function pdfResponse(bytes: Uint8Array, name: string): Response {
+  return new Response(bytes.slice(), {
+    headers: {
+      "content-type": "application/pdf",
+      "content-disposition": `attachment; filename="${name}"`,
+      "x-content-type-options": "nosniff",
+    },
   });
 }
 

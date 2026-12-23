@@ -15,13 +15,13 @@ export interface CheckResult {
  * a real Node server, which is how we know the backend behaves the same in all three.
  */
 export async function runBackendCheck(first: Backend, second: Backend): Promise<CheckResult[]> {
-  const call = async (backend: Backend, path: string, token: string | null, body?: unknown) => {
+  const call = async (backend: Backend, path: string, token: string | null, body?: unknown, method = "POST") => {
     const headers = new Headers({ "content-type": "application/json" });
     if (token !== null) headers.set("authorization", `Bearer ${token}`);
     const response = await backend.send(
       new Request(`${backend.origin}/api/${path}`, {
         headers,
-        ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }),
+        ...(body === undefined ? {} : { method, body: JSON.stringify(body) }),
       }),
     );
     const json = (await response.json()) as Record<string, unknown>;
@@ -44,6 +44,22 @@ export async function runBackendCheck(first: Backend, second: Backend): Promise<
   const invalid = await call(first, "customers", owner, { name: "  " });
   const quotes = await call(first, "quotes?status=accepted", owner);
 
+  const customer = await call(first, "customers", owner, { name: "Link Check" });
+  const { id: customerId } = customer.json["customer"] as { id: string };
+  const started = await call(first, "quotes", owner, { customerId, title: "Link Check" });
+  const { id: quoteId } = started.json["quote"] as { id: string };
+  const line = { id: crypto.randomUUID(), description: "Work", unit: "each", quantityThousandths: 1000, unitPriceCents: 100 };
+  const draft = {
+    customerId, title: "Link Check", notes: "", privateNotes: "", validityDays: 30, discount: null, taxes: [], deposit: null, lines: [line],
+  };
+  await call(first, `quotes/${quoteId}/draft`, owner, { revision: 1, draft }, "PUT");
+  const sent = await call(first, `quotes/${quoteId}/send`, owner, { version: 1, revision: 2, email: false, remind: false });
+  const link = String(sent.json["url"]).split("/q/")[1] ?? "";
+  const acceptance = { chosenLineIds: [], signerName: "Íñigo Check", signature: null };
+  const tampered = await call(first, "public/quote/accept", link, { ...acceptance, totalCents: 1 });
+  const accepted = await call(first, "public/quote/accept", link, { ...acceptance, totalCents: 100 });
+  const guessed = await call(first, "public/quote", `${link.slice(0, -4)}0000`);
+
   return [
     { name: "Signs in and saves records", passed: created.status === 201 },
     {
@@ -53,6 +69,11 @@ export async function runBackendCheck(first: Backend, second: Backend): Promise<
     { name: "Employees cannot change prices", passed: forbidden.status === 403 },
     { name: "Requests without a session are refused", passed: anonymous.status === 401 },
     { name: "Invalid input is refused", passed: invalid.status === 400 },
-    { name: "Sample quotes are ready", passed: quotes.json["total"] === 3 },
+    {
+      name: "A customer accepts by link, at the real total",
+      passed: tampered.status === 409 && accepted.status === 200 && accepted.text.includes('"accepted"'),
+    },
+    { name: "A guessed link opens nothing", passed: guessed.status === 404 },
+    { name: "Sample quotes are ready", passed: Number(quotes.json["total"]) >= 3 },
   ];
 }

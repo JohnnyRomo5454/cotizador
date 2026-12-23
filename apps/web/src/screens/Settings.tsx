@@ -1,6 +1,6 @@
-import type { Company } from "@ai-quotes/db";
-import { companyInputSchema, formatMicros, localeSchema, percentToText } from "@ai-quotes/domain";
+import { companyInputSchema, DOCUMENT_TEXT, formatMicros, localeSchema, percentToText } from "@ai-quotes/domain";
 import { useState, type SyntheticEvent } from "react";
+import type { CompanyView } from "../api.ts";
 import { useApp } from "../context.ts";
 import { AdjustmentFields, TaxFields } from "../editor/Adjustments.tsx";
 import { adjustmentForm, readCompanyNumbers, type CompanyForm as CompanyFields } from "../editor/form.ts";
@@ -30,6 +30,13 @@ export function Settings() {
               <CompanyForm company={data} onSaved={company.reload} />
               <Logo company={data} onChanged={company.reload} />
               <AssistantUsage />
+              <section className="card">
+                <h2>{t.mailbox.title}</h2>
+                <p>{t.mailbox.hint}</p>
+                <a className="button" href="#/mailbox">
+                  {t.mailbox.open}
+                </a>
+              </section>
             </>
           )}
         </Loaded>
@@ -66,7 +73,7 @@ export function Settings() {
   );
 }
 
-function CompanyForm({ company, onSaved }: { company: Company; onSaved: () => void }) {
+function CompanyForm({ company, onSaved }: { company: CompanyView; onSaved: () => void }) {
   const { api, t } = useApp();
   const [form, setForm] = useState<CompanyFields>(() => ({
     name: company.name,
@@ -229,15 +236,15 @@ function AssistantUsage() {
   );
 }
 
-function Logo({ company, onChanged }: { company: Company; onChanged: () => void }) {
-  const { api, t } = useApp();
+function Logo({ company, onChanged }: { company: CompanyView; onChanged: () => void }) {
+  const { api, t, locale } = useApp();
   const [version, setVersion] = useState(0);
   const url = useLogo(company, version);
   const { busy, error, run } = useAction();
   return (
     <section className="card">
       <h2>{t.settings.logo}</h2>
-      {url !== null && <img className="logo" src={url} alt={t.document.logo(company.name)} />}
+      {url !== null && <img className="logo" src={url} alt={DOCUMENT_TEXT[locale].logo(company.name)} />}
       <Field label={t.settings.chooseLogo} hint={t.settings.logoHint}>
         {(ids) => (
           <input

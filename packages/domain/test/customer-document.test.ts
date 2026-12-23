@@ -11,6 +11,8 @@ const line = {
 } as const;
 
 const source = {
+  locale: "en",
+  sentOn: null,
   companyName: "Test Renovations",
   customerName: "Ana Tester",
   customerAddress: "1 Test Street",

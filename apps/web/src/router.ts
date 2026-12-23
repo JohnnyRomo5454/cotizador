@@ -7,11 +7,16 @@ export type Route =
   | { readonly name: "customers" }
   | { readonly name: "prices" }
   | { readonly name: "import" }
-  | { readonly name: "settings" };
+  | { readonly name: "settings" }
+  | { readonly name: "mailbox" }
+  /** What a customer opens. */
+  | { readonly name: "public"; readonly token: string };
 
 export function parseRoute(hash: string): Route {
   const [first, second] = hash.replace(/^#\/?/, "").split("/");
   if (first === "quotes" && second !== undefined && second !== "") return { name: "quote", id: second };
+  if (first === "q" && second !== undefined && second !== "") return { name: "public", token: second };
+  if (first === "mailbox") return { name: "mailbox" };
   if (first === "customers") return { name: "customers" };
   if (first === "prices") return { name: second === "import" ? "import" : "prices" };
   if (first === "settings") return { name: "settings" };

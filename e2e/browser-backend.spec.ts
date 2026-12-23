@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { samplePdf } from "../apps/web/src/check/sample-pdf.ts";
 
 const READY = "The backend is running in this browser tab.";
 
@@ -21,9 +23,12 @@ test("the backend runs inside the browser, keeps companies apart and saves data"
 
   await page.goto("/backend-check.html");
   await expect(page.getByRole("status")).toHaveText(READY);
-  await expect(page.locator("#results li")).toHaveCount(6);
-  await expect(page.locator('#results li[data-passed="true"]')).toHaveCount(6);
+  await expect(page.locator("#results li")).toHaveCount(8);
+  await expect(page.locator('#results li[data-passed="true"]')).toHaveCount(8);
   await expectVisits(page, 0);
+  // The same quote, printed here by Node and there by the browser.
+  const printed = createHash("sha256").update(await samplePdf()).digest("hex");
+  await expect(page.locator("#pdf")).toHaveText(`Sample PDF: ${printed}`);
 
   await page.reload();
   await expectVisits(page, 1);

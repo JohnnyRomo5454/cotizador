@@ -1,8 +1,7 @@
-import { calendarDateIn, formatMoney, isPastValidity, type QuoteStatus } from "@ai-quotes/domain";
+import { calendarDateIn, formatCalendarDate, formatMoney, isPastValidity, type QuoteStatus } from "@ai-quotes/domain";
 import { useState } from "react";
 import type { QuoteListItem } from "../api.ts";
 import { useApp } from "../context.ts";
-import { formatDate } from "../i18n/index.ts";
 import { Empty, Loaded, PageHeader, SelectField, TextField } from "../ui/components.tsx";
 import { useDebounced, usePages, useResource } from "../ui/hooks.ts";
 import { NewQuote } from "./NewQuote.tsx";
@@ -118,11 +117,12 @@ function QuoteRow({ quote, today }: { quote: QuoteListItem; today: string | unde
           <strong>{quote.title}</strong>
           <span className="hint">
             #{quote.number} · {quote.customerName}
-            {open && !past && quote.validUntil !== null && ` · ${t.home.validUntil(formatDate(quote.validUntil, locale))}`}
+            {open && !past && quote.validUntil !== null && ` · ${t.home.validUntil(formatCalendarDate(quote.validUntil, locale))}`}
           </span>
         </span>
         <span className="row-end">
           <span className="money">{formatMoney(quote.totalCents, locale)}</span>
+          {quote.openQuestions > 0 && <span className="badge question">{t.home.openQuestions(quote.openQuestions)}</span>}
           <span className={`badge ${past ? "expired" : quote.status}`}>
             {past ? t.home.pastDate : t.status[quote.status]}
           </span>

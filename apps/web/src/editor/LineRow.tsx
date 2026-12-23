@@ -1,7 +1,7 @@
 import { formatMoney, parseQuantityText, unitSchema, type Unit } from "@ai-quotes/domain";
 import { memo, useEffect, useRef } from "react";
 import { useApp } from "../context.ts";
-import { SelectField, TextField } from "../ui/components.tsx";
+import { CheckField, SelectField, TextField } from "../ui/components.tsx";
 import type { LineForm } from "./form.ts";
 
 interface Props {
@@ -91,6 +91,13 @@ export const LineRow = memo(function LineRow(props: Props) {
             {t.common.remove}
           </button>
         </div>
+        <CheckField
+          label={t.editor.optionalLine}
+          checked={line.optional}
+          onChecked={(optional) => {
+            onChange(line.id, { optional });
+          }}
+        />
         {line.quantityCheck !== null && (
           <div className="line-check">
             <p>

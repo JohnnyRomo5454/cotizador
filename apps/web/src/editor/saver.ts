@@ -48,6 +48,11 @@ export class DraftSaver {
     this.saved = options.saved;
   }
 
+  /** The revision the server has of what was last saved. */
+  get savedRevision(): number {
+    return this.revision;
+  }
+
   update(form: QuoteForm, draft: DraftInput | null): void {
     this.form = form;
     this.draft = draft;

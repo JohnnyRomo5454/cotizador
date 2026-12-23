@@ -1,4 +1,4 @@
-import { tenantIdSchema, type TenantId } from "@ai-quotes/domain";
+import { customerDocument, reminderDate, tenantIdSchema, type TenantId } from "@ai-quotes/domain";
 import { createCompany, createUser } from "./companies.ts";
 import { createCustomer } from "./customers.ts";
 import type { TenantDatabase, TenantTransaction } from "./database.ts";
@@ -11,8 +11,9 @@ import {
   type DemoQuote,
 } from "./demo-data.ts";
 import { createPriceItem, type PriceItem } from "./price-items.ts";
-import { recordAcceptance } from "./quote-files.ts";
-import { changeQuote, createQuote, saveDraft } from "./quotes.ts";
+import { queueMail } from "./mail.ts";
+import { askQuestion } from "./questions.ts";
+import { acceptQuote, changeQuote, createQuote, customerSource, saveDraft, type Actor, type Quote } from "./quotes.ts";
 
 export const DEMO_TENANT_ID: TenantId = tenantIdSchema.parse("de300000-0000-4000-8000-000000000001");
 
@@ -92,6 +93,7 @@ async function seedQuote(tx: TenantTransaction, sample: DemoQuote, context: Seed
           description: name,
           unit: item?.unit ?? "each",
           quantityThousandths,
+          optional: sample.optional?.[name] !== undefined,
         };
       }),
     },
@@ -100,14 +102,30 @@ async function seedQuote(tx: TenantTransaction, sample: DemoQuote, context: Seed
   for (const [type, daysAgo] of sample.story) {
     const byContractor = type === "send" || type === "revise";
     const actor = { userId: byContractor ? ownerId : null, now: at(daysAgo) };
-    quote = await changeQuote(tx, quote.id, { type, version: quote.currentVersion }, actor);
-    if (type === "accept") {
-      await recordAcceptance(tx, {
-        quoteId: quote.id,
-        version: quote.version,
-        signerName: quote.sentParties?.customerName ?? "",
-        acceptedAt: actor.now,
-      });
-    }
+    quote =
+      type === "accept"
+        ? await accept(tx, quote, sample, actor)
+        : await changeQuote(tx, quote.id, { type, version: quote.currentVersion }, actor);
   }
+
+  const isOpen = quote.status === "sent" || quote.status === "viewed";
+  const recipient = quote.sentParties?.customerEmail ?? null;
+  if (!isOpen || recipient === null) return;
+  const { sentOn, validUntil } = customerSource(quote);
+  const dueOn = sentOn === null || validUntil === null ? null : reminderDate(sentOn, validUntil);
+  const { id: quoteId, version } = quote;
+  if (dueOn !== null) {
+    await queueMail(tx, { id: newId(), quoteId, version, kind: "reminder", questionId: null, recipient, dueOn }, context.now);
+  }
+  if (sample.question !== undefined) {
+    await askQuestion(tx, { id: newId(), quoteId, version, text: sample.question }, at(1));
+  }
+}
+
+async function accept(tx: TenantTransaction, quote: Quote, sample: DemoQuote, actor: Actor): Promise<Quote> {
+  const chosenLineIds = quote.lines.filter((line) => sample.optional?.[line.description] === true).map((line) => line.id);
+  const { totalCents } = customerDocument(customerSource(quote), chosenLineIds).totals;
+  const signerName = quote.sentParties?.customerName ?? "";
+  const input = { version: quote.version, chosenLineIds, totalCents, signerName, signature: null };
+  return (await acceptQuote(tx, quote.id, input, actor)).quote;
 }

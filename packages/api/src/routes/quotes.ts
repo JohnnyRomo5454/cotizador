@@ -29,6 +29,7 @@ import { can } from "../permissions.ts";
 import { quoteView } from "../views.ts";
 import { draftWithAssistant } from "./assistant.ts";
 import { attachmentRoutes } from "./attachments.ts";
+import { sendingRoutes } from "./sending.ts";
 
 const versionSchema = z.coerce.number().int().min(1).max(1_000_000);
 const listQuery = z.object({
@@ -107,6 +108,7 @@ export function quoteRoutes(deps: AppDependencies) {
   routes.post("/:id/assistant-draft", requires("ai:use"), async (c) => c.json(await draftWithAssistant(deps, c)));
 
   routes.route("/:id/attachments", attachmentRoutes(deps));
+  routes.route("/:id", sendingRoutes(deps));
 
   return routes;
 }

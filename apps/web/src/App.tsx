@@ -4,14 +4,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { ApiFailure, createApi } from "./api.ts";
 import { startBackend, type Send } from "./backend.ts";
-import { AppContext, useApp } from "./context.ts";
+import { AppContext, TextContext, useApp } from "./context.ts";
 import { dictionaries } from "./i18n/index.ts";
 import { applyPreferences, initialLocale, initialTheme, readStored, writeStored } from "./preferences.ts";
 import { navigate, useRoute, type Route } from "./router.ts";
 import { Customers } from "./screens/Customers.tsx";
 import { Entry } from "./screens/Entry.tsx";
 import { PriceImport } from "./screens/PriceImport.tsx";
+import { Mailbox } from "./screens/Mailbox.tsx";
 import { Prices } from "./screens/Prices.tsx";
+import { PublicQuote } from "./screens/PublicQuote.tsx";
 import { Quote } from "./screens/Quote.tsx";
 import { Quotes } from "./screens/Quotes.tsx";
 import { Settings } from "./screens/Settings.tsx";
@@ -31,10 +33,13 @@ export function App() {
   const [theme, setTheme] = useState(initialTheme);
   const session = useRef<Stored | null>(readStored(SESSION_KEY, sessionSchema));
   const t = dictionaries[locale];
+  const route = useRoute();
+  const isPublic = route.name === "public";
 
   useEffect(() => {
     applyPreferences(locale, theme);
-  }, [locale, theme]);
+    // The customer's page sets the language of the quote; leaving it brings this one back.
+  }, [locale, theme, isPublic]);
 
   useEffect(() => {
     starting ??= startBackend();
@@ -98,6 +103,9 @@ export function App() {
       </main>
     );
   }
+  if (send !== null && route.name === "public") {
+    return <PublicQuote key={route.token} send={send} token={route.token} fallbackLocale={locale} />;
+  }
   if (api === null || user === undefined) {
     return (
       <main className="centered" aria-busy="true">
@@ -127,7 +135,9 @@ export function App() {
 
   return (
     <AppContext value={{ api, user, t, locale, theme, setLocale, setTheme, signOut }}>
-      <Shell />
+      <TextContext value={{ t, locale }}>
+        {route.name !== "public" && <Shell route={route} />}
+      </TextContext>
     </AppContext>
   );
 }
@@ -139,12 +149,15 @@ const SECTIONS = [
   { name: "settings", path: "/settings", icon: "M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4" },
 ] as const;
 
-function sectionOf(route: Route): (typeof SECTIONS)[number]["name"] {
+type SignedInRoute = Exclude<Route, { name: "public" }>;
+
+function sectionOf(route: SignedInRoute): (typeof SECTIONS)[number]["name"] {
   if (route.name === "quote") return "quotes";
+  if (route.name === "mailbox") return "settings";
   return route.name === "import" ? "prices" : route.name;
 }
 
-function Screen({ route }: { route: Route }) {
+function Screen({ route }: { route: SignedInRoute }) {
   switch (route.name) {
     case "quotes":
       return <Quotes />;
@@ -158,12 +171,13 @@ function Screen({ route }: { route: Route }) {
       return <PriceImport />;
     case "settings":
       return <Settings />;
+    case "mailbox":
+      return <Mailbox />;
   }
 }
 
-function Shell() {
+function Shell({ route }: { route: SignedInRoute }) {
   const { t } = useApp();
-  const route = useRoute();
   const main = useRef<HTMLElement>(null);
   const current = sectionOf(route);
   useEffect(() => {

@@ -7,7 +7,7 @@ import {
   toExactNumber,
 } from "./amounts.ts";
 import { calculateQuote } from "./pricing.ts";
-import type { QuoteInput } from "./quote-input.ts";
+import { isIncluded, type QuoteInput } from "./quote-input.ts";
 
 /** Internal figures for the contractor. Never send these to a customer. */
 export interface QuoteMargin {
@@ -22,14 +22,15 @@ export interface QuoteMargin {
  * Calculates what the contractor keeps, after the discount and before taxes.
  *
  * Returns `null` when any line lacks a price or a cost: a margin that ignores
- * unknown costs would look better than it is.
+ * unknown costs would look better than it is. Optional lines count once chosen.
  */
-export function calculateMargin(input: QuoteInput): QuoteMargin | null {
-  const { netCents } = calculateQuote(input);
-  if (input.lines.length === 0) return null;
+export function calculateMargin(input: QuoteInput, chosenLineIds: readonly string[] = []): QuoteMargin | null {
+  const { netCents } = calculateQuote(input, chosenLineIds);
+  const lines = input.lines.filter((line) => isIncluded(line, chosenLineIds));
+  if (lines.length === 0) return null;
 
   let cost = 0n;
-  for (const line of input.lines) {
+  for (const line of lines) {
     if (line.unitPriceCents === null || line.unitCostCents === null) return null;
     cost += priceQuantity(line.unitCostCents, line.quantityThousandths);
   }

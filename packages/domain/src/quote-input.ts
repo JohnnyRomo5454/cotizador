@@ -25,6 +25,8 @@ export const quoteLineSchema = z.strictObject({
   unitCostCents: centsSchema.nullable(),
   /** Set on proposed lines until someone confirms the quantity, which also blocks sending. */
   quantityCheck: quantityCheckSchema.nullable().optional(),
+  /** The customer decides whether to add it. It counts in no total until they do. */
+  optional: z.boolean().optional(),
 });
 export type QuoteLine = z.infer<typeof quoteLineSchema>;
 
@@ -44,6 +46,14 @@ export type Tax = z.infer<typeof taxSchema>;
 
 export function hasUniqueIds(items: readonly { readonly id: string }[]): boolean {
   return new Set(items.map((item) => item.id)).size === items.length;
+}
+
+/** Whether a line counts in the totals: always, or once the customer has chosen it. */
+export function isIncluded(
+  line: { readonly id: string; readonly optional?: boolean | undefined },
+  chosenLineIds: readonly string[],
+): boolean {
+  return line.optional !== true || chosenLineIds.includes(line.id);
 }
 
 export const quoteInputSchema = z.strictObject({

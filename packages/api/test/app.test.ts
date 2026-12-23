@@ -15,6 +15,7 @@ import { tenantIdSchema, type TenantId } from "@ai-quotes/domain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createApp } from "../src/index.ts";
+import { DELIVERY } from "./support.ts";
 
 const OTHER_COMPANY = tenantIdSchema.parse("de300000-0000-4000-8000-000000000002");
 const START = new Date("2026-05-10T15:00:00Z");
@@ -37,6 +38,7 @@ const unexpected: unknown[] = [];
 
 function appFor(demoTenantId: TenantId | null, overrides: Partial<Parameters<typeof createApp>[0]> = {}) {
   return createApp({
+    ...DELIVERY,
     database,
     files,
     now: () => now,
@@ -112,6 +114,25 @@ const make = {
     const customerId = (await make.customer()).id;
     const answer = await call(app, tokens.owner, "POST", "/quotes", { customerId, title: "Job" });
     return record.extend({ customerId: z.string() }).parse(answer.body["quote"]);
+  },
+  /** A quote with one line of $1, ready to be sent. */
+  ready: async () => {
+    const { id, customerId } = await make.quote();
+    const line = { id: newId(), description: "Job", unit: "each", quantityThousandths: 1000, unitPriceCents: 100 };
+    const answer = await call(app, tokens.owner, "PUT", `/quotes/${id}/draft`, { revision: 1, draft: draft(customerId, [line]) });
+    return record.parse(answer.body["quote"]);
+  },
+  sent: async () => {
+    const { id, revision } = await make.ready();
+    const body = { version: 1, revision, email: false, remind: false };
+    const answer = await call(app, tokens.owner, "POST", `/quotes/${id}/send`, body);
+    return { id, token: String(answer.body["url"]).split("/q/")[1] ?? "" };
+  },
+  question: async () => {
+    const { id, token } = await make.sent();
+    const questionId = newId();
+    expect((await call(app, token, "POST", "/public/quote/questions", { id: questionId, text: "When?" })).status).toBe(200);
+    return { id, questionId };
   },
   photo: async () => {
     const quoteId = (await make.quote()).id;
@@ -237,11 +258,42 @@ const ROUTES: readonly RouteCase[] = [
   },
   { route: "PUT /company/logo", ok: 204, employee: 403, foreign: 204, prepare: () => ({ path: "/company/logo", body: JPEG }) },
   { route: "DELETE /company/logo", ok: 204, employee: 403, foreign: 204, prepare: () => ({ path: "/company/logo" }) },
+  {
+    route: "POST /quotes/:id/send", ok: 200, employee: 403, foreign: 404, bad: { version: 1, revision: 2, email: "yes", remind: false },
+    prepare: async () => {
+      const { id, revision } = await make.ready();
+      return { path: `/quotes/${id}/send`, body: { version: 1, revision, email: false, remind: false } };
+    },
+  },
+  { route: "GET /quotes/:id/sending", ok: 200, employee: 200, foreign: 404, prepare: async () => ({ path: `/quotes/${(await make.sent()).id}/sending` }) },
+  { route: "POST /quotes/:id/links", ok: 201, employee: 403, foreign: 404, prepare: async () => ({ path: `/quotes/${(await make.sent()).id}/links` }) },
+  { route: "DELETE /quotes/:id/links", ok: 204, employee: 403, foreign: 404, prepare: async () => ({ path: `/quotes/${(await make.sent()).id}/links` }) },
+  { route: "GET /quotes/:id/questions", ok: 200, employee: 200, foreign: 404, prepare: async () => ({ path: `/quotes/${(await make.sent()).id}/questions` }) },
+  {
+    route: "POST /quotes/:id/questions/:questionId/answer", ok: 200, employee: 403, foreign: 404, bad: { answer: " " },
+    prepare: async () => {
+      const { id, questionId } = await make.question();
+      return { path: `/quotes/${id}/questions/${questionId}/answer`, body: { answer: "On Monday" } };
+    },
+  },
+  { route: "GET /quotes/:id/versions/:version/pdf", ok: 200, employee: 200, foreign: 404, prepare: async () => ({ path: `/quotes/${(await make.sent()).id}/versions/1/pdf` }) },
+  {
+    route: "GET /quotes/:id/versions/:version/logo", ok: 200, employee: 200, foreign: 404,
+    prepare: async () => {
+      expect((await call(app, tokens.owner, "PUT", "/company/logo", JPEG)).status).toBe(204);
+      return { path: `/quotes/${(await make.sent()).id}/versions/1/logo` };
+    },
+  },
+  { route: "GET /mailbox", ok: 200, employee: 403, foreign: 200, prepare: () => ({ path: "/mailbox" }) },
   { route: "GET /session", ok: 200, employee: 200, foreign: 200, prepare: () => ({ path: "/session" }) },
 ];
 
-/** Tested on their own below. */
-const PUBLIC_ROUTES = ["GET /health", "POST /session/demo"];
+/** Tested on their own: the first ones below, and the customer's in public.test.ts. */
+const PUBLIC_ROUTES = [
+  "GET /health", "POST /session/demo",
+  "GET /public/quote", "GET /public/quote/logo", "GET /public/quote/pdf", "POST /public/quote/view",
+  "POST /public/quote/total", "POST /public/quote/accept", "POST /public/quote/decline", "POST /public/quote/questions",
+];
 const SIGN_OUT = "DELETE /session";
 
 describe("every route", () => {

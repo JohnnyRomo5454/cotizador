@@ -127,6 +127,10 @@ export interface DemoQuote {
   readonly daysAgo: number;
   /** Item name and quantity in thousandths. A name that is not in the list has no price. */
   readonly lines: readonly (readonly [name: string, quantity: number])[];
+  /** Names of the lines the customer decides about, and whether they added them. */
+  readonly optional?: Readonly<Record<string, boolean>>;
+  /** Asked by the customer, and not answered yet. */
+  readonly question?: string;
   readonly discountPpm?: number;
   /** What happened after it was written, and how many days ago. */
   readonly story: readonly (readonly [event: QuoteEventType, daysAgo: number])[];
@@ -180,6 +184,7 @@ export const DEMO_QUOTES: readonly DemoQuote[] = [
     title: "Living room floor",
     daysAgo: 33,
     lines: [["Remove carpet and pad", 310_000], ["Level subfloor", 80_000], ["Install luxury vinyl plank", 310_000], ["Install baseboard", 72_000]],
+    optional: { "Install baseboard": true },
     // Sent, changed at the customer's request and sent again as version 2.
     story: [["send", 32], ["view", 31], ["revise", 30], ["send", 30], ["view", 29], ["accept", 27]],
   },
@@ -187,7 +192,8 @@ export const DEMO_QUOTES: readonly DemoQuote[] = [
     customer: 2,
     title: "Kitchen refresh",
     notes: "Appliances are supplied by the customer.",
-    daysAgo: 16,
+    // Three days from its last valid day, so the demo starts with a reminder in its mailbox.
+    daysAgo: 28,
     lines: [
       ["Paint cabinets", 22_000],
       ["Install quartz countertop", 46_500],
@@ -196,7 +202,8 @@ export const DEMO_QUOTES: readonly DemoQuote[] = [
       ["Replace faucet", 1_000],
       ["Install recessed light", 6_000],
     ],
-    story: [["send", 15], ["view", 14]],
+    optional: { "Replace faucet": false, "Install recessed light": false },
+    story: [["send", 27], ["view", 26]],
   },
   {
     customer: 7,
@@ -204,6 +211,7 @@ export const DEMO_QUOTES: readonly DemoQuote[] = [
     daysAgo: 11,
     lines: [["Install quartz countertop", 28_000], ["Install light fixture", 5_000], ["Electrician", 6_500]],
     discountPpm: 30_000,
+    question: "We are closed on Mondays. Could you do the counter on a Monday?",
     story: [["send", 10], ["view", 9]],
   },
   {

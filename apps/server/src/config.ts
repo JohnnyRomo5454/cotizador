@@ -7,6 +7,13 @@ const settingsSchema = z.object({
   HOST: z.string().min(1).default("127.0.0.1"),
   PORT: z.coerce.number().int().min(0).max(65535).default(8787),
   DATA_DIR: z.string().min(1).default(".data/pglite"),
+  /** Where customers open their links: the address of the web app. */
+  PUBLIC_URL: z
+    .url({ protocol: /^https?$/ })
+    .transform((url) => url.replace(/\/+$/, ""))
+    .default("http://127.0.0.1:5173"),
+  /** Set by a proxy in front of the server, such as `x-forwarded-for`. */
+  CLIENT_ADDRESS_HEADER: z.string().regex(/^[A-Za-z0-9-]+$/).nullable().default(null),
   /** Creates the sample company and lets anyone enter it without a password. */
   DEMO_MODE: z
     .enum(["true", "false"])

@@ -1,9 +1,11 @@
-import { memoryFileStorage } from "@ai-quotes/adapters";
+import { demoMailer, memoryFileStorage } from "@ai-quotes/adapters";
+import { renderQuotePdf } from "@ai-quotes/adapters/pdf";
 import { createApp } from "@ai-quotes/api";
-import { createTenantDatabase, DEMO_TENANT_ID } from "@ai-quotes/db";
+import { createTenantDatabase, DEMO_TENANT_ID, sha256Hex } from "@ai-quotes/db";
 import { openSharedPglite } from "@ai-quotes/db/browser";
 import { runBackendCheck, type Backend, type CheckResult } from "../backend-check.ts";
 import { SECOND_COMPANY } from "./companies.ts";
+import { samplePdf } from "./sample-pdf.ts";
 import DatabaseWorker from "./database.worker.ts?worker";
 import "./style.css";
 
@@ -41,6 +43,9 @@ async function startBackends(): Promise<[Backend, Backend]> {
       randomBytes: (length) => crypto.getRandomValues(new Uint8Array(length)),
       demoTenantId: tenantId,
       assistant: null,
+      renderPdf: renderQuotePdf,
+      publicUrl: (token) => `${ORIGIN}/#/q/${token}`,
+      mail: { mailer: demoMailer, isDemo: true },
       onUnexpectedError: (error) => {
         console.error("Unexpected backend error", error);
       },
@@ -68,6 +73,7 @@ async function run(): Promise<void> {
   const [first, second] = await startBackends();
   const results = await runBackendCheck(first, second);
   render(results);
+  element("pdf").textContent = `Sample PDF: ${await sha256Hex(await samplePdf())}`;
   const visits = await countVisit(first);
   element("visits").textContent = `Records kept from earlier visits: ${String(visits)}`;
   element("status").textContent = results.every((result) => result.passed)

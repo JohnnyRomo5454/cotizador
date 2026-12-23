@@ -1,17 +1,31 @@
-import type { AssistantStatus, AssistantUsage, ErrorBody, ProposedDraft } from "@ai-quotes/api";
+import type { AssistantStatus, AssistantUsage, ErrorBody, ProposedDraft, PublicQuoteState } from "@ai-quotes/api";
 import type {
   Company,
   Customer,
   HistoryEntry,
   ImportPlan,
+  MailCopy,
+  MailStatus,
   Page,
   PriceItem,
+  Question,
   Quote,
   QuoteSummary,
   QuoteSummaryByStatus,
   User,
 } from "@ai-quotes/db";
-import type { CompanyInput, CustomerInput, DraftInput, Locale, PriceItemInput, QuoteStatus, Role } from "@ai-quotes/domain";
+import type {
+  AcceptanceInput,
+  CompanyInput,
+  CustomerDocument,
+  CustomerInput,
+  DraftInput,
+  Locale,
+  PriceItemInput,
+  QuoteStatus,
+  Role,
+  Signature,
+} from "@ai-quotes/domain";
 import { ORIGIN, type Send } from "./backend.ts";
 
 /** How a value looks after travelling as JSON. */
@@ -24,9 +38,29 @@ export type Wire<T> = T extends Date
       : T;
 
 /** Employees receive no costs or margin, so both are optional. */
-export type QuoteView = Omit<Wire<Quote>, "lines" | "margin"> & {
+export type QuoteView = Omit<Wire<Quote>, "lines" | "margin" | "sentParties" | "acceptance"> & {
+  acceptance: (Omit<Wire<Quote>["acceptance"] & object, "signature"> & { signature: Signature | null }) | null;
+  sentParties: (Omit<Wire<Quote>["sentParties"] & object, "logo"> & { logoType: string | null }) | null;
   lines: (Omit<Wire<Quote>["lines"][number], "unitCostCents"> & { unitCostCents?: number | null })[];
 };
+export type CompanyView = Omit<Company, "logo"> & { logoType: string | null };
+export type QuestionView = Wire<Question>;
+export interface Sending {
+  openLinks: number;
+  mail: Wire<MailStatus>[];
+  /** `demo` keeps the emails in the demo mailbox and sends nothing. */
+  email: "off" | "demo" | "on";
+}
+/** Everything the customer's page knows. */
+export interface PublicQuote {
+  state: PublicQuoteState;
+  document: CustomerDocument;
+  fingerprint: string;
+  timeZone: string;
+  hasLogo: boolean;
+  acceptance: { signerName: string | null; signature: Signature | null; acceptedAt: string } | null;
+  questions: Omit<QuestionView, "version">[];
+}
 export type PriceItemView = Omit<PriceItem, "unitCostCents"> & { unitCostCents?: number | null };
 export type QuoteListItem = Wire<QuoteSummary>;
 export interface AttachmentView {
@@ -78,9 +112,7 @@ function query(values: object): string {
   return text === "" ? "" : `?${text}`;
 }
 
-export type Api = ReturnType<typeof createApi>;
-
-export function createApi(send: Send, token: () => string | null, onSignedOut: () => void) {
+function createClient(send: Send, token: () => string | null, onSignedOut: () => void) {
   const request = async (method: string, path: string, body?: BodyInit): Promise<Response> => {
     const current = token();
     const response = await send(
@@ -102,15 +134,41 @@ export function createApi(send: Send, token: () => string | null, onSignedOut: (
   const none = async (method: string, path: string, body?: BodyInit) => {
     await request(method, path, body);
   };
+  return { get, json, bytes, none };
+}
 
+export type CustomerApi = ReturnType<typeof createCustomerApi>;
+
+/** What the holder of a link can do. It never uses the session of the contractor. */
+export function createCustomerApi(send: Send, token: string) {
+  const { get, json, bytes, none } = createClient(send, () => token, () => undefined);
+  const answer = async (path: string, body: unknown) =>
+    (await json<{ quote: PublicQuote }>("POST", `/public/quote/${path}`, body)).quote;
+  return {
+    quote: async () => (await get<{ quote: PublicQuote }>("/public/quote")).quote,
+    logo: () => bytes("/public/quote/logo"),
+    pdf: () => bytes("/public/quote/pdf"),
+    viewed: () => none("POST", "/public/quote/view"),
+    total: async (chosenLineIds: string[]) =>
+      (await json<{ document: CustomerDocument }>("POST", "/public/quote/total", { chosenLineIds })).document,
+    accept: (input: AcceptanceInput) => answer("accept", input),
+    decline: (reason: string) => answer("decline", { reason }),
+    ask: (id: string, text: string) => answer("questions", { id, text }),
+  };
+}
+
+export type Api = ReturnType<typeof createApi>;
+
+export function createApi(send: Send, token: () => string | null, onSignedOut: () => void) {
+  const { get, json, bytes, none } = createClient(send, token, onSignedOut);
   return {
     signIn: (role: Role) => json<SignedIn>("POST", "/session/demo", { role }),
     session: () => get<{ user: User }>("/session"),
     signOut: () => none("DELETE", "/session"),
 
-    company: async () => (await get<{ company: Company }>("/company")).company,
+    company: async () => (await get<{ company: CompanyView }>("/company")).company,
     saveCompany: async (revision: number, company: CompanyInput) =>
-      (await json<{ company: Company }>("PUT", "/company", { revision, company })).company,
+      (await json<{ company: CompanyView }>("PUT", "/company", { revision, company })).company,
     logo: () => bytes("/company/logo"),
     saveLogo: (picture: Uint8Array<ArrayBuffer>) => none("PUT", "/company/logo", picture),
     removeLogo: () => none("DELETE", "/company/logo"),
@@ -147,6 +205,18 @@ export function createApi(send: Send, token: () => string | null, onSignedOut: (
       (await json<{ quote: QuoteView }>("POST", `/quotes/${id}/duplicate`)).quote,
     reviseQuote: async (id: string, version: number) =>
       (await json<{ quote: QuoteView }>("POST", `/quotes/${id}/revise`, { version })).quote,
+
+    sendQuote: (id: string, body: { version: number; revision: number; email: boolean; remind: boolean }) =>
+      json<{ quote: QuoteView; url: string | null }>("POST", `/quotes/${id}/send`, body),
+    sending: (id: string) => get<Sending>(`/quotes/${id}/sending`),
+    createLink: async (id: string) => (await json<{ url: string }>("POST", `/quotes/${id}/links`)).url,
+    revokeLinks: (id: string) => none("DELETE", `/quotes/${id}/links`),
+    questions: async (id: string) => (await get<{ questions: QuestionView[] }>(`/quotes/${id}/questions`)).questions,
+    answerQuestion: (id: string, questionId: string, answer: string) =>
+      json<{ question: QuestionView }>("POST", `/quotes/${id}/questions/${questionId}/answer`, { answer }),
+    versionPdf: (id: string, version: number) => bytes(`/quotes/${id}/versions/${String(version)}/pdf`),
+    versionLogo: (id: string, version: number) => bytes(`/quotes/${id}/versions/${String(version)}/logo`),
+    mailbox: async () => (await get<{ mail: Wire<MailCopy>[] }>("/mailbox")).mail,
 
     assistant: async () => (await get<{ assistant: AssistantStatus }>("/assistant")).assistant,
     assistantUsage: () => get<Wire<AssistantUsage>>("/assistant/usage"),

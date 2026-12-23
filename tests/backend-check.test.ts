@@ -1,4 +1,5 @@
-import { memoryFileStorage } from "@ai-quotes/adapters";
+import { demoMailer, memoryFileStorage } from "@ai-quotes/adapters";
+import { renderQuotePdf } from "@ai-quotes/adapters/pdf";
 import { createApp } from "@ai-quotes/api";
 import {
   createTenantDatabase,
@@ -44,6 +45,9 @@ function backendOf(demoTenantId: TenantId): Backend {
     },
     demoTenantId,
     assistant: null,
+    renderPdf: renderQuotePdf,
+    publicUrl: (token) => `https://quotes.test/#/q/${token}`,
+    mail: { mailer: demoMailer, isDemo: true },
     onUnexpectedError: (error) => {
       throw error;
     },
@@ -55,7 +59,7 @@ function backendOf(demoTenantId: TenantId): Backend {
 describe("the backend check used in the browser also passes on Node", () => {
   it("in-process", async () => {
     const results = await runBackendCheck(backendOf(DEMO_TENANT_ID), backendOf(SECOND_COMPANY));
-    expect(results).toHaveLength(6);
+    expect(results).toHaveLength(8);
     expect(results.filter((result) => !result.passed)).toEqual([]);
   });
 
@@ -71,7 +75,7 @@ describe("the backend check used in the browser also passes on Node", () => {
         send: (request: Request) => fetch(request),
       })) as [Backend, Backend];
       const results = await runBackendCheck(first, second);
-      expect(results).toHaveLength(6);
+      expect(results).toHaveLength(8);
       expect(results.filter((result) => !result.passed)).toEqual([]);
     } finally {
       await Promise.all(servers.map((server) => server.close()));
@@ -80,6 +84,23 @@ describe("the backend check used in the browser also passes on Node", () => {
 });
 
 describe("startServer", () => {
+  it("says who is calling, and only trusts a proxy that it was told about", async () => {
+    const seen: string[] = [];
+    const answer = (_: Request, address: string) => {
+      seen.push(address);
+      return new Response();
+    };
+    const headers = { "x-forwarded-for": "198.51.100.7, 203.0.113.9" };
+    for (const addressHeader of [null, "x-forwarded-for"]) {
+      const server = await startServer(answer, { host: "127.0.0.1", port: 0, addressHeader });
+      await fetch(server.origin, { headers });
+      await fetch(server.origin);
+      await server.close();
+    }
+    // What the caller wrote comes first in the list; what the proxy saw comes last.
+    expect(seen).toEqual(["127.0.0.1", "127.0.0.1", "203.0.113.9", "127.0.0.1"]);
+  });
+
   it("reports a port that is already in use", async () => {
     const server = await startServer(() => new Response(), { host: "127.0.0.1", port: 0 });
     const port = Number(new URL(server.origin).port);
@@ -94,13 +115,14 @@ describe("readConfig", () => {
   it("works with no settings at all, treats blank ones as missing and keeps the demo off", () => {
     const defaults = {
       HOST: "127.0.0.1", PORT: 8787, DATA_DIR: ".data/pglite", DEMO_MODE: false,
+      PUBLIC_URL: "http://127.0.0.1:5173", CLIENT_ADDRESS_HEADER: null,
       liveAssistant: null, aiLimits: { callsPerDay: 50, microsPerMonth: 20_000_000 },
     };
     expect(readConfig({})).toEqual(defaults);
     expect(readConfig({ HOST: "", PORT: "", DATA_DIR: "", DEMO_MODE: "", ANTHROPIC_API_KEY: "", AI_MODEL: "" })).toEqual(defaults);
   });
 
-  it.each([{ PORT: "abc" }, { PORT: "-1" }, { PORT: "70000" }, { PORT: "80.5" }, { DEMO_MODE: "yes" }, { AI_CALLS_PER_DAY: "-1" }])(
+  it.each([{ PORT: "abc" }, { PORT: "-1" }, { PORT: "70000" }, { PORT: "80.5" }, { DEMO_MODE: "yes" }, { AI_CALLS_PER_DAY: "-1" }, { PUBLIC_URL: "quotes" }, { PUBLIC_URL: "javascript:alert(1)" }])(
     "refuses %o",
     (env) => {
       expect(() => readConfig(env)).toThrow();

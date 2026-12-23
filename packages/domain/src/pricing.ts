@@ -1,17 +1,19 @@
 import { applyRate, priceQuantity, toExactNumber } from "./amounts.ts";
-import { quoteInputSchema, type Adjustment, type QuoteInput, type Tax } from "./quote-input.ts";
+import { isIncluded, quoteInputSchema, type Adjustment, type QuoteInput, type Tax } from "./quote-input.ts";
 
 /** Something the contractor must fix before the quote can be sent. */
 export type QuoteIssue =
   | { readonly code: "no_lines" }
+  /** Without a line that is always included, the customer could accept nothing at all. */
+  | { readonly code: "only_optional_lines" }
   | { readonly code: "line_without_price"; readonly lineId: string }
   | { readonly code: "quantity_to_confirm"; readonly lineId: string }
   | { readonly code: "discount_exceeds_subtotal" };
 
 export interface QuoteTotals {
-  /** `totalCents` is `null` for a line with no price. */
+  /** Every line, chosen or not. `totalCents` is `null` for a line with no price. */
   readonly lines: readonly { readonly id: string; readonly totalCents: number | null }[];
-  /** Sum of the priced lines. */
+  /** Sum of the lines that are included. */
   readonly subtotalCents: number;
   readonly discountCents: number;
   /** Subtotal minus discount. Every tax is calculated on this amount. */
@@ -44,15 +46,19 @@ function adjustmentAmount(adjustment: Adjustment | null, base: bigint): bigint {
  * Order: round each line, add them up, subtract the discount, then calculate
  * each tax on that same amount. Taxes do not compound.
  *
+ * Optional lines have an amount of their own but only the ones in
+ * `chosenLineIds` are added.
+ *
  * The result carries no cost or margin, so it is safe to show to a customer.
  *
  * @throws {z.ZodError} when the input is malformed, including negative amounts.
  * @throws {AmountTooLargeError} when a result cannot be stored exactly.
  */
-export function calculateQuote(input: QuoteInput): QuoteTotals {
+export function calculateQuote(input: QuoteInput, chosenLineIds: readonly string[] = []): QuoteTotals {
   const quote = quoteInputSchema.parse(input);
   const issues: QuoteIssue[] = [];
   if (quote.lines.length === 0) issues.push({ code: "no_lines" });
+  else if (quote.lines.every((line) => line.optional === true)) issues.push({ code: "only_optional_lines" });
 
   const lines = quote.lines.map((line) => {
     if ((line.quantityCheck ?? null) !== null) issues.push({ code: "quantity_to_confirm", lineId: line.id });
@@ -63,7 +69,8 @@ export function calculateQuote(input: QuoteInput): QuoteTotals {
     return { id: line.id, total: priceQuantity(line.unitPriceCents, line.quantityThousandths) };
   });
 
-  const subtotal = sum(lines.map((line) => line.total ?? 0n));
+  const included = quote.lines.map((line) => isIncluded(line, chosenLineIds));
+  const subtotal = sum(lines.map((line, index) => (included[index] === true ? (line.total ?? 0n) : 0n)));
   const requestedDiscount = adjustmentAmount(quote.discount, subtotal);
   if (requestedDiscount > subtotal) issues.push({ code: "discount_exceeds_subtotal" });
   // The total never goes below zero, even while the contractor is still editing.

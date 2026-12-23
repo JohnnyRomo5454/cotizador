@@ -1,3 +1,4 @@
+export type { Acceptance } from "./acceptances.ts";
 export * from "./ai-calls.ts";
 export * from "./companies.ts";
 export * from "./customers.ts";
@@ -5,9 +6,12 @@ export type { Database, Queryable, TenantDatabase, TenantTransaction } from "./d
 export { DEMO_TENANT_ID, seedDemo } from "./demo.ts";
 export { DEMO_PRICES } from "./demo-data.ts";
 export { DataError, TransitionError, type DataErrorCode } from "./errors.ts";
+export { sha256Hex } from "./hash.ts";
+export * from "./mail.ts";
 export { migrate } from "./migrations.ts";
 export { openPglite } from "./pglite.ts";
 export * from "./price-items.ts";
+export * from "./questions.ts";
 export * from "./quote-files.ts";
 export * from "./quotes.ts";
 export type { Page, PageRequest } from "./rows.ts";

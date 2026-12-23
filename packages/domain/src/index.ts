@@ -12,6 +12,7 @@ export * from "./price-item.ts";
 export * from "./price-text.ts";
 export {
   adjustmentSchema,
+  isIncluded,
   quantityCheckSchema,
   quoteInputSchema,
   quoteLineSchema,
@@ -29,6 +30,9 @@ export * from "./tenant.ts";
 export { lineTextSchema, longTextSchema, nameKey, searchKey } from "./text.ts";
 export * from "./validity.ts";
 export * from "./customer-document.ts";
+export * from "./customer-response.ts";
+export * from "./document-text.ts";
+export * from "./fingerprint.ts";
 export * from "./image.ts";
 export * from "./image-metadata.ts";
 export * from "./measure.ts";

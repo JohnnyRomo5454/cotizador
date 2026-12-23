@@ -37,6 +37,16 @@ export function lastValidDate(sentOn: string, validityDays: number): string {
   return calendarDateSchema.parse(end.toISOString().slice(0, 10));
 }
 
+/** How long before the last valid day the customer is reminded. */
+export const REMINDER_DAYS = 3;
+
+/** The day to remind the customer, or `null` when the quote is too short-lived for a reminder to help. */
+export function reminderDate(sentOn: string, validUntil: string): string | null {
+  const end = Date.parse(`${calendarDateSchema.parse(validUntil)}T00:00:00Z`);
+  const date = new Date(end - REMINDER_DAYS * MS_PER_DAY).toISOString().slice(0, 10);
+  return date > calendarDateSchema.parse(sentOn) ? date : null;
+}
+
 /** A quote is valid through the whole of its last day. */
 export function isPastValidity(validUntil: string, today: string): boolean {
   // ISO dates sort in calendar order.

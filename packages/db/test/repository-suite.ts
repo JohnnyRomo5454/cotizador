@@ -24,9 +24,8 @@ import {
   listQuotes,
   migrate,
   planPriceImport,
-  recordAcceptance,
   removeAttachment,
-  revokePublicLink,
+  revokePublicLinks,
   saveDraft,
   setCustomerArchived,
   setPriceItemArchived,
@@ -39,6 +38,7 @@ import {
   type TenantDatabase,
 } from "../src/index.ts";
 import {
+  accept,
   COMPANY,
   draftOf,
   listLine,
@@ -72,7 +72,7 @@ export function repositorySuite(engine: string, openDatabase: () => Promise<Data
         saveDraft(tx, quote.id, quote.revision, draftOf(quote, { lines: [listLine(company)] }), company.actor),
       );
     }
-    const change = (company: TestCompany, id: string, type: QuoteEventType, version = 1, now = NOW) =>
+    const change = (company: TestCompany, id: string, type: Exclude<QuoteEventType, "accept">, version = 1, now = NOW) =>
       company.run((tx) => changeQuote(tx, id, { type, version }, { ...company.actor, now }));
 
     describe("migrate", () => {
@@ -87,7 +87,7 @@ export function repositorySuite(engine: string, openDatabase: () => Promise<Data
       it("saves settings and refuses a save based on old ones", async () => {
         const company = await setUpCompany(db);
         const next = { ...COMPANY, name: "Renamed", deposit: { kind: "fixed", amountCents: 5 } } as const;
-        expect(await company.run((tx) => updateCompany(tx, 1, next))).toEqual({ ...next, revision: 2, logoType: null });
+        expect(await company.run((tx) => updateCompany(tx, 1, next))).toEqual({ ...next, revision: 2, logo: null });
         await expect(company.run((tx) => updateCompany(tx, 1, COMPANY))).rejects.toMatchObject({
           code: "changed_by_someone_else",
         });
@@ -359,15 +359,18 @@ export function repositorySuite(engine: string, openDatabase: () => Promise<Data
       it("sends, views and accepts once even when each arrives twice", async () => {
         const company = await setUpCompany(db);
         const { id } = await readyQuote(company);
-        for (const type of ["send", "view", "accept"] as const) {
+        for (const type of ["send", "view"] as const) {
           const [first, second] = await Promise.all([change(company, id, type), change(company, id, type)]);
           expect(second).toEqual(first);
         }
+        const [once, again] = await Promise.all([accept(company, id), accept(company, id)]);
+        expect([once.isNew, again.isNew]).toEqual([true, false]);
+        expect(again.quote).toEqual(once.quote);
         const quote = await company.run((tx) => getQuote(tx, id));
         expect(quote).toMatchObject({ status: "accepted", validUntil: "2026-06-09" });
         const history = await company.run((tx) => listHistory(tx, id));
         expect(history.map((entry) => entry.type)).toEqual(["created", "sent", "viewed", "accepted"]);
-        expect(history[0]).toEqual({ version: 1, type: "created", userName: "Owner", occurredAt: NOW });
+        expect(history[0]).toEqual({ version: 1, type: "created", userName: "Owner", note: null, occurredAt: NOW });
         await expect(change(company, id, "decline")).rejects.toMatchObject({ reason: "not_allowed" });
       });
 
@@ -376,7 +379,7 @@ export function repositorySuite(engine: string, openDatabase: () => Promise<Data
         const { id } = await readyQuote(company);
         await change(company, id, "send");
         await change(company, id, "view");
-        const results = await Promise.allSettled([change(company, id, "accept"), change(company, id, "decline")]);
+        const results = await Promise.allSettled([accept(company, id), change(company, id, "decline")]);
         expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
       });
 
@@ -524,26 +527,15 @@ export function repositorySuite(engine: string, openDatabase: () => Promise<Data
       it("opens a public link until it expires or is revoked", async () => {
         const company = await setUpCompany(db);
         const quote = await startQuote(company);
-        const link = { id: newId(), quoteId: quote.id, version: 1, tokenHash: "h", expiresAt: new Date(NOW.getTime() + DAY) };
+        const link = { id: newId(), quoteId: quote.id, version: 1, tokenHash: "h", createdAt: NOW, expiresAt: new Date(NOW.getTime() + DAY) };
         await company.run((tx) => createPublicLink(tx, link));
         const find = (hash: string, now = NOW) => company.run((tx) => findOpenPublicLink(tx, hash, now));
         expect(await find("h")).toMatchObject({ quoteId: quote.id, version: 1 });
         expect(await find("other")).toBeNull();
         expect(await find("h", link.expiresAt)).toBeNull();
-        await company.run((tx) => revokePublicLink(tx, link.id, NOW));
+        expect(await company.run((tx) => revokePublicLinks(tx, quote.id, NOW))).toBe(1);
+        expect(await company.run((tx) => revokePublicLinks(tx, quote.id, NOW))).toBe(0);
         expect(await find("h")).toBeNull();
-      });
-
-      it("records one acceptance per quote, for one exact version", async () => {
-        const company = await setUpCompany(db);
-        const { id } = await readyQuote(company);
-        await change(company, id, "send");
-        await change(company, id, "revise");
-        const accept = (version: number, signerName: string) =>
-          company.run((tx) => recordAcceptance(tx, { quoteId: id, version, signerName, acceptedAt: NOW }));
-        await accept(1, "Ana");
-        expect(await accept(1, "Ana again")).toMatchObject({ version: 1, signerName: "Ana" });
-        await expect(accept(2, "Ana")).rejects.toMatchObject({ code: "changed_by_someone_else" });
       });
     });
   });

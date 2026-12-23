@@ -12,7 +12,7 @@ function form(overrides: Partial<QuoteForm> = {}): QuoteForm {
     notes: "",
     privateNotes: "",
     validityDays: "30",
-    lines: [{ id: LINE, priceItemId: null, description: "Paint", unit: "sq_ft", quantity: "10", price: "2.50", costCents: 100, reason: null, quantityCheck: null }],
+    lines: [{ id: LINE, priceItemId: null, description: "Paint", unit: "sq_ft", quantity: "10", price: "2.50", costCents: 100, reason: null, quantityCheck: null, optional: false }],
     discount: { kind: "none", value: "" },
     deposit: { kind: "rate", value: "30" },
     taxes: [{ id: "t", name: "Tax", rate: "10" }],

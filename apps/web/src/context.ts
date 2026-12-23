@@ -16,6 +16,15 @@ export interface AppState {
   readonly signOut: () => void;
 }
 
+/** The words of the screen. The customer's page has them without the rest of the app. */
+export const TextContext = createContext<{ readonly t: Dictionary; readonly locale: Locale } | null>(null);
+
+export function useTexts() {
+  const texts = useContext(TextContext);
+  if (texts === null) throw new Error("useTexts needs the text context.");
+  return texts;
+}
+
 export const AppContext = createContext<AppState | null>(null);
 
 export function useApp(): AppState {

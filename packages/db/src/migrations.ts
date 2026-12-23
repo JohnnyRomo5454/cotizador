@@ -308,6 +308,103 @@ const migrations: readonly Migration[] = [
       ${isolate({ ai_call: "SELECT, INSERT, UPDATE" })}
     `,
   },
+  {
+    id: "0004_customer_answers",
+    // Rows written before this migration keep nulls in the new columns: what was
+    // sent is frozen, so the new checks only apply to new rows (NOT VALID).
+    sql: `
+      ALTER TABLE company ADD COLUMN logo_key text;
+      ALTER TABLE quote_line ADD COLUMN optional boolean NOT NULL DEFAULT false;
+
+      -- The language of the document, and the hash of everything the customer was offered.
+      ALTER TABLE quote_version ADD COLUMN locale text CHECK (locale IN ('en', 'es'));
+      ALTER TABLE quote_version ADD COLUMN fingerprint text;
+      ALTER TABLE quote_version ADD CONSTRAINT sent_with_fingerprint
+        CHECK (sent_at IS NULL OR (fingerprint IS NOT NULL AND locale IS NOT NULL)) NOT VALID;
+
+      ALTER TABLE public_link ADD COLUMN created_at timestamptz;
+
+      -- What exactly was accepted, and how the customer signed: typed, drawn or both.
+      ALTER TABLE acceptance ALTER COLUMN signer_name DROP NOT NULL;
+      ALTER TABLE acceptance ADD COLUMN signature jsonb;
+      ALTER TABLE acceptance ADD COLUMN chosen_line_ids jsonb NOT NULL DEFAULT '[]';
+      ALTER TABLE acceptance ADD COLUMN total_cents bigint;
+      ALTER TABLE acceptance ADD COLUMN fingerprint text;
+      ALTER TABLE acceptance ADD CONSTRAINT has_signer CHECK (signer_name IS NOT NULL OR signature IS NOT NULL);
+      ALTER TABLE acceptance ADD CONSTRAINT complete_record
+        CHECK (total_cents IS NOT NULL AND fingerprint IS NOT NULL) NOT VALID;
+
+      -- An acceptance can only name a version that was sent, by the fingerprint it was sent with.
+      CREATE FUNCTION check_acceptance() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NOT EXISTS (
+          SELECT FROM quote_version v WHERE v.sent_at IS NOT NULL
+            AND (v.tenant_id, v.quote_id, v.version) = (NEW.tenant_id, NEW.quote_id, NEW.version)
+            AND coalesce(v.fingerprint, NEW.fingerprint) = NEW.fingerprint
+        ) THEN
+          RAISE EXCEPTION 'The acceptance does not match the version that was sent';
+        END IF;
+        RETURN NEW;
+      END $$;
+      CREATE TRIGGER matching_acceptance BEFORE INSERT ON acceptance
+        FOR EACH ROW EXECUTE FUNCTION check_acceptance();
+
+      -- Why the customer declined.
+      ALTER TABLE event ADD COLUMN note text;
+
+      CREATE TABLE question (
+        ${TENANT_REFERENCE},
+        id uuid NOT NULL,
+        quote_id uuid NOT NULL,
+        version integer NOT NULL,
+        text text NOT NULL,
+        asked_at timestamptz NOT NULL,
+        answer text,
+        answered_at timestamptz,
+        answered_by uuid,
+        PRIMARY KEY (tenant_id, id),
+        FOREIGN KEY (tenant_id, quote_id, version)
+          REFERENCES quote_version (tenant_id, quote_id, version),
+        FOREIGN KEY (tenant_id, answered_by) REFERENCES "user" (tenant_id, id),
+        CHECK ((answer IS NULL) = (answered_at IS NULL))
+      );
+      CREATE INDEX question_quote ON question (tenant_id, quote_id, asked_at);
+
+      -- Emails to send. Written in the same transaction as what they are about.
+      CREATE TABLE mail (
+        ${TENANT_REFERENCE},
+        id uuid NOT NULL,
+        quote_id uuid NOT NULL,
+        version integer NOT NULL,
+        kind text NOT NULL CHECK (kind IN ('quote', 'reminder', 'answer')),
+        -- Which question an answer is about.
+        question_id uuid,
+        recipient text NOT NULL,
+        -- Calendar date in the company's time zone.
+        due_on date NOT NULL,
+        status text NOT NULL DEFAULT 'pending'
+          CHECK (status IN ('pending', 'sending', 'sent', 'cancelled', 'failed')),
+        attempts integer NOT NULL DEFAULT 0,
+        created_at timestamptz NOT NULL,
+        -- When it was last tried, sent or cancelled.
+        updated_at timestamptz NOT NULL,
+        -- Only the demo mailbox keeps what was written. A real one holds a working link.
+        subject text,
+        body text,
+        PRIMARY KEY (tenant_id, id),
+        UNIQUE NULLS NOT DISTINCT (tenant_id, quote_id, version, kind, question_id),
+        FOREIGN KEY (tenant_id, quote_id, version)
+          REFERENCES quote_version (tenant_id, quote_id, version),
+        FOREIGN KEY (tenant_id, question_id) REFERENCES question (tenant_id, id)
+      );
+      CREATE INDEX mail_waiting ON mail (tenant_id, due_on) WHERE status IN ('pending', 'sending');
+
+      ${isolate({ question: "SELECT, INSERT, UPDATE", mail: "SELECT, INSERT, UPDATE" })}
+
+      -- Scheduled work goes company by company, and only the owner of the tables may list them.
+      CREATE POLICY company_directory ON company FOR SELECT TO CURRENT_USER USING (true);
+    `,
+  },
 ];
 
 const appliedRowsSchema = z.array(z.object({ id: z.string() }));

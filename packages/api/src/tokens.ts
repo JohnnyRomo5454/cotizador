@@ -1,3 +1,4 @@
+import { sha256Hex } from "@ai-quotes/db";
 import { tenantIdSchema, type TenantId } from "@ai-quotes/domain";
 
 const SECRET_BYTES = 32;
@@ -9,9 +10,8 @@ function toHex(bytes: Uint8Array): string {
 }
 
 /** Only the hash is stored, so a copy of the database opens no session. */
-export async function hashToken(token: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-  return toHex(new Uint8Array(digest));
+export function hashToken(token: string): Promise<string> {
+  return sha256Hex(token);
 }
 
 /**

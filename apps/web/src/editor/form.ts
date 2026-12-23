@@ -7,6 +7,7 @@ import {
   parsePercentText,
   parsePriceText,
   parseQuantityText,
+  localeSchema,
   quantityCheckSchema,
   percentToText,
   quantityToText,
@@ -38,6 +39,7 @@ const lineFormSchema = z.object({
   /** Why the assistant proposed it. Older text kept on a device has neither of these. */
   reason: z.string().nullable().default(null),
   quantityCheck: quantityCheckSchema.nullable().default(null),
+  optional: z.boolean().default(false),
 });
 export type LineForm = z.infer<typeof lineFormSchema>;
 
@@ -49,6 +51,8 @@ export type TaxForm = z.infer<typeof taxFormSchema>;
 
 export const quoteFormSchema = z.object({
   customerId: z.string(),
+  /** Missing in text kept by an earlier version of the app; then the quote keeps its own. */
+  locale: localeSchema.optional(),
   title: z.string(),
   notes: z.string(),
   privateNotes: z.string(),
@@ -70,6 +74,7 @@ export function adjustmentForm(adjustment: Adjustment | null): AdjustmentForm {
 export function formFromQuote(quote: QuoteView): QuoteForm {
   return {
     customerId: quote.customerId,
+    locale: quote.locale,
     title: quote.title,
     notes: quote.notes,
     privateNotes: quote.privateNotes,
@@ -84,6 +89,7 @@ export function formFromQuote(quote: QuoteView): QuoteForm {
       costCents: line.unitCostCents ?? null,
       reason: line.reason,
       quantityCheck: line.quantityCheck,
+      optional: line.optional,
     })),
     discount: adjustmentForm(quote.discount),
     deposit: adjustmentForm(quote.deposit),
@@ -128,6 +134,7 @@ export function readForm(form: QuoteForm): ReadForm {
       unitPriceCents,
       reason: line.reason,
       quantityCheck: line.quantityCheck,
+      optional: line.optional,
     };
   });
   const discount = readAdjustment(form.discount);
@@ -143,6 +150,7 @@ export function readForm(form: QuoteForm): ReadForm {
 
   const result = draftInputSchema.safeParse({
     customerId: form.customerId,
+    locale: form.locale,
     title: form.title,
     notes: form.notes,
     privateNotes: form.privateNotes,
@@ -192,6 +200,7 @@ export function readableContent(form: QuoteForm): QuoteInput {
         unitPriceCents: line.price.trim() === "" ? null : parsePriceText(line.price),
         unitCostCents: line.costCents,
         quantityCheck: line.quantityCheck,
+        optional: line.optional,
       },
     ];
   });

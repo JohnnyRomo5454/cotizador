@@ -1,5 +1,5 @@
 import { DataError, TransitionError, type DataErrorCode } from "@ai-quotes/db";
-import { AmountTooLargeError, type RejectionReason } from "@ai-quotes/domain";
+import { AmountTooLargeError, UnknownOptionError, type RejectionReason } from "@ai-quotes/domain";
 import type { z } from "zod";
 
 type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 413 | 422 | 429 | 500 | 502 | 503;
@@ -42,6 +42,12 @@ const DATA_ERRORS: Readonly<Record<DataErrorCode, readonly [ErrorStatus, string]
   too_many_attachments: [422, "This quote already has as many photos as it can hold."],
   attachment_conflict: [409, "That photo could not be saved. Please try adding it again."],
   import_has_errors: [422, "Some rows have errors. Fix them or choose to skip them."],
+  quote_not_sent: [409, "This quote has not been sent yet."],
+  already_accepted: [409, "This quote was already accepted."],
+  total_changed: [409, "The total is not the one you saw. Check it and try again."],
+  version_altered: [409, "This quote does not match what was sent. Please contact the company."],
+  too_many_questions: [422, "This quote already has as many questions as it can hold."],
+  already_answered: [409, "This question was already answered."],
   ai_limit_reached: [429, "Your company reached its limit for the assistant. You can keep writing the quote by hand."],
   ai_call_conflict: [409, "That request belongs to another quote. Please try again."],
 };
@@ -67,6 +73,9 @@ export function toApiError(error: unknown): ApiError | null {
   }
   if (error instanceof AmountTooLargeError) {
     return new ApiError(422, error.code, "The amounts are too large to calculate.");
+  }
+  if (error instanceof UnknownOptionError) {
+    return new ApiError(422, error.code, "One of the items you chose is not optional in this quote.");
   }
   return null;
 }

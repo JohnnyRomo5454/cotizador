@@ -10,6 +10,17 @@ export type DataErrorCode =
   | "price_item_archived"
   /** Only drafts can be edited. */
   | "quote_not_editable"
+  /** Only a version that was sent has a link, a PDF or an answer. */
+  | "quote_not_sent"
+  /** Accepted before, by someone else or with other optional lines. */
+  | "already_accepted"
+  /** The total the customer saw is not the one the server calculates. */
+  | "total_changed"
+  /** What is stored is no longer what was sent. */
+  | "version_altered"
+  | "too_many_questions"
+  /** The question has another answer already. */
+  | "already_answered"
   | "too_many_attachments"
   /** The id already names a file of another quote. */
   | "attachment_conflict"

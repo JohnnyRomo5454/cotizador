@@ -50,11 +50,15 @@ export const draftLineSchema = z.strictObject({
   reason: lineTextSchema(300).nullable().optional(),
   /** Set until someone confirms a proposed quantity. */
   quantityCheck: quantityCheckSchema.nullable().optional(),
+  /** The customer decides whether to add it. */
+  optional: z.boolean().optional(),
 });
 export type DraftLine = z.infer<typeof draftLineSchema>;
 
 export const draftInputSchema = z.strictObject({
   customerId: z.uuid(),
+  /** The language the customer reads it in. Leave it out to keep the one it has. */
+  locale: localeSchema.optional(),
   title: lineTextSchema(200),
   /** Shown to the customer. */
   notes: longTextSchema(5_000),

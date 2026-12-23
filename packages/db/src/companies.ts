@@ -4,11 +4,13 @@ import {
   localeSchema,
   roleSchema,
   taxSchema,
+  tenantIdSchema,
   type CompanyInput,
   type Role,
+  type TenantId,
 } from "@ai-quotes/domain";
 import { z } from "zod";
-import type { TenantTransaction } from "./database.ts";
+import type { Database, TenantTransaction } from "./database.ts";
 import { DataError } from "./errors.ts";
 import { integerColumn, parseRow, parseRows, timestampColumn } from "./rows.ts";
 
@@ -20,13 +22,14 @@ const companySchema = z.object({
   taxes: z.array(taxSchema),
   deposit: adjustmentSchema.nullable(),
   revision: integerColumn,
-  /** Content type of the logo, or `null` without one. */
-  logoType: z.string().nullable(),
+  /** Where the bytes of the logo are and what they are, or `null` without one. */
+  logo: z.object({ key: z.string(), type: z.string() }).nullable(),
 });
 export type Company = z.infer<typeof companySchema>;
 
 const COMPANY_COLUMNS = `name, locale, time_zone AS "timeZone", validity_days AS "validityDays",
-  taxes, deposit, revision, logo_type AS "logoType"`;
+  taxes, deposit, revision, CASE WHEN logo_type IS NOT NULL THEN
+    jsonb_build_object('key', coalesce(logo_key, tenant_id || '/logo'), 'type', logo_type) END AS logo`;
 
 function companyValues(input: CompanyInput): unknown[] {
   return [
@@ -69,9 +72,19 @@ export async function updateCompany(
   return parseRow(companySchema, rows);
 }
 
-/** Kept apart from the settings, so changing the logo never conflicts with editing them. */
-export async function setLogoType(tx: TenantTransaction, logoType: string | null): Promise<void> {
-  await tx.query("UPDATE company SET logo_type = $1", [logoType]);
+/**
+ * Kept apart from the settings, so changing the logo never conflicts with
+ * editing them. Quotes that were sent keep the key of the logo they had, so
+ * the file of an earlier logo must stay in storage.
+ */
+export async function setLogo(tx: TenantTransaction, logo: Company["logo"]): Promise<void> {
+  await tx.query("UPDATE company SET logo_key = $1, logo_type = $2", [logo?.key ?? null, logo?.type ?? null]);
+}
+
+/** Every company, for scheduled work. Needs the owner of the tables: a request can never do this. */
+export async function listTenantIds(database: Database): Promise<TenantId[]> {
+  const rows = await database.transaction((tx) => tx.query("SELECT tenant_id AS id FROM company ORDER BY tenant_id"));
+  return parseRows(z.object({ id: tenantIdSchema }), rows).map((row) => row.id);
 }
 
 const userSchema = z.object({ id: z.uuid(), name: z.string(), role: roleSchema });

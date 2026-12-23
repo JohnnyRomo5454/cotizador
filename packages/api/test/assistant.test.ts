@@ -17,6 +17,7 @@ import { tenantIdSchema, type TenantId } from "@ai-quotes/domain";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createApp } from "../src/index.ts";
+import { DELIVERY } from "./support.ts";
 
 const OTHER_COMPANY = tenantIdSchema.parse("de300000-0000-4000-8000-000000000002");
 const START = new Date("2026-05-10T15:00:00Z");
@@ -55,6 +56,7 @@ function scripted(answer: (request: DraftRequest) => unknown, overrides: Partial
 
 async function open(model: DraftModel | null, options: { limits?: AiLimits; tenantId?: TenantId; role?: "owner" | "employee" } = {}) {
   const app = createApp({
+    ...DELIVERY,
     database,
     files: memoryFileStorage(),
     now: () => now,

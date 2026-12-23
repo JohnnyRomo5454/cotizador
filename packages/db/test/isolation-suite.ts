@@ -2,14 +2,17 @@ import type { TenantId } from "@ai-quotes/domain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
+  acceptQuote,
   addAttachment,
+  askQuestion,
   changeQuote,
   createPublicLink,
   createSession,
   createTenantDatabase,
   getQuote,
+  listTenantIds,
   migrate,
-  recordAcceptance,
+  queueMail,
   saveDraft,
   startAiCall,
   type Database,
@@ -18,8 +21,8 @@ import {
 import { draftOf, listLine, newId, NO_LIMITS, NOW, setUpCompany, startQuote, type TestCompany } from "./support.ts";
 
 const TABLES = [
-  "acceptance", "ai_call", "attachment", "company", "customer", "event", "price_item", "public_link",
-  "quote", "quote_line", "quote_version", "session", "user",
+  "acceptance", "ai_call", "attachment", "company", "customer", "event", "mail", "price_item", "public_link",
+  "question", "quote", "quote_line", "quote_version", "session", "user",
 ];
 
 /** Puts at least one row in every table. */
@@ -33,8 +36,10 @@ async function fillEveryTable(company: TestCompany): Promise<string> {
     });
     await startAiCall(tx, { id: newId(), quoteId: quote.id, userId: company.userId, model: "m", reserveMicros: 1, now: NOW }, NO_LIMITS);
     await changeQuote(tx, quote.id, { type: "send", version: 1 }, company.actor);
-    await createPublicLink(tx, { id: newId(), quoteId: quote.id, version: 1, tokenHash: "same", expiresAt: NOW });
-    await recordAcceptance(tx, { quoteId: quote.id, version: 1, signerName: "S", acceptedAt: NOW });
+    await createPublicLink(tx, { id: newId(), quoteId: quote.id, version: 1, tokenHash: "same", createdAt: NOW, expiresAt: NOW });
+    await askQuestion(tx, { id: newId(), quoteId: quote.id, version: 1, text: "When?" }, NOW);
+    await queueMail(tx, { id: newId(), quoteId: quote.id, version: 1, kind: "quote", questionId: null, recipient: "a@example.test", dueOn: "2026-05-10" }, NOW);
+    await acceptQuote(tx, quote.id, { version: 1, chosenLineIds: [], totalCents: 2_750, signerName: "S", signature: null }, company.actor);
   });
   return quote.id;
 }
@@ -113,7 +118,7 @@ export function isolationSuite(engine: string, openDatabase: () => Promise<Datab
             [theirs.tenantId],
           ),
         );
-        await expect(insert).rejects.toThrow(/row-level security policy|cannot be changed/);
+        await expect(insert).rejects.toThrow(/row-level security policy|cannot be changed|does not match/);
       });
     });
 
@@ -140,6 +145,11 @@ export function isolationSuite(engine: string, openDatabase: () => Promise<Datab
       ]) {
         await expect(mine.run((tx) => tx.query(sql))).rejects.toThrow("permission denied");
       }
+    });
+
+    it("lists companies for scheduled work, which a request cannot do", async () => {
+      expect((await listTenantIds(database)).sort()).toEqual([mine.tenantId, theirs.tenantId].sort());
+      expect(await tenantsIn(mine, "company")).toEqual([mine.tenantId]);
     });
 
     it("does nothing without a valid company id", async () => {

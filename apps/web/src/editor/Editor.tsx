@@ -1,12 +1,13 @@
-import { centsToText, customerDocument, formatMoney, type CustomerDocument } from "@ai-quotes/domain";
+import { centsToText, customerDocument, formatMoney, localeSchema, type CustomerDocument } from "@ai-quotes/domain";
 import type { ProposedDraft } from "@ai-quotes/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { codeOf, type PriceItemView } from "../api.ts";
 import { useApp } from "../context.ts";
 import { readStored, writeStored } from "../preferences.ts";
 import { CustomerPicker } from "../screens/CustomerPicker.tsx";
+import { SendQuote } from "../screens/SendQuote.tsx";
 import { DuplicateButton, QuoteHeading, useLogo, type QuoteData } from "../screens/Quote.tsx";
-import { Dialog, ErrorNote, Field, PageHeader, TextField } from "../ui/components.tsx";
+import { Dialog, ErrorNote, PageHeader, SelectField, TextAreaField, TextField } from "../ui/components.tsx";
 import { useAction } from "../ui/hooks.ts";
 import { QuoteDocument } from "../ui/QuoteDocument.tsx";
 import { AddItem } from "./AddItem.tsx";
@@ -21,6 +22,10 @@ import { Totals } from "./Totals.tsx";
 
 const SAVE_DELAY_MS = 600;
 const MAX_LINES = 500;
+const LANGUAGES = [
+  ["en", "English"],
+  ["es", "Español"],
+] as const;
 
 /** Per person: what the owner left unsaved, costs included, is not opened by an employee. */
 const backupKey = (userId: string, quoteId: string) => `ai-quotes.draft.${userId}.${quoteId}`;
@@ -31,7 +36,13 @@ const draftText = (form: QuoteForm): string | null => {
 };
 
 /** Opens a draft, first settling what to do with changes this device still holds. */
-export function Editor({ data, onReload }: { data: QuoteData; onReload: () => void }) {
+interface EditorProps {
+  readonly data: QuoteData;
+  readonly onReload: () => void;
+  readonly onSent: (url: string | null) => void;
+}
+
+export function Editor({ data, onReload, onSent }: EditorProps) {
   const { user } = useApp();
   const [opening] = useState(() => {
     const serverForm = formFromQuote(data.quote);
@@ -44,7 +55,7 @@ export function Editor({ data, onReload }: { data: QuoteData; onReload: () => vo
     return <Conflict quoteId={data.quote.id} onReload={onReload} />;
   }
   const form = opening.start.kind === "restore" ? opening.start.form : opening.serverForm;
-  return <Draft data={data} initial={form} saved={opening.saved} onReload={onReload} />;
+  return <Draft data={data} initial={form} saved={opening.saved} onReload={onReload} onSent={onSent} />;
 }
 
 /** The quote changed elsewhere while this device held changes: the person decides. */
@@ -83,22 +94,20 @@ function Conflict({ quoteId, onReload }: { quoteId: string; onReload: () => void
   );
 }
 
-interface DraftProps {
-  readonly data: QuoteData;
+interface DraftProps extends EditorProps {
   readonly initial: QuoteForm;
   /** The draft the server has, as JSON. */
   readonly saved: string;
-  readonly onReload: () => void;
 }
 
-function Draft({ data, initial, saved, onReload }: DraftProps) {
+function Draft({ data, initial, saved, onReload, onSent }: DraftProps) {
   const { api, t, locale, user } = useApp();
   const { quote, company } = data;
   const [form, setForm] = useState(initial);
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [customer, setCustomer] = useState(data.customer);
   const [focus, setFocus] = useState<{ id: string; field: "quantity" | "description" } | null>(null);
-  const [dialog, setDialog] = useState<"preview" | "customer" | null>(null);
+  const [dialog, setDialog] = useState<"preview" | "customer" | "send" | null>(null);
   const logo = useLogo(company);
   // One saver for the life of the screen: it owns the revision being edited.
   const [saver] = useState(
@@ -117,6 +126,7 @@ function Draft({ data, initial, saved, onReload }: DraftProps) {
   );
   const { draft, errors } = readForm(form);
   const live = liveTotals(form);
+  const isReady = draft !== null && live?.totals.issues.length === 0;
 
   useEffect(() => {
     saver.update(form, readForm(form).draft);
@@ -181,6 +191,7 @@ function Draft({ data, initial, saved, onReload }: DraftProps) {
         costCents: item.unitCostCents ?? null,
         reason: null,
         quantityCheck: null,
+        optional: false,
       },
       "quantity",
     );
@@ -260,6 +271,15 @@ function Draft({ data, initial, saved, onReload }: DraftProps) {
                 change({ validityDays });
               }}
             />
+            <SelectField
+              className="short"
+              label={t.editor.languageLabel}
+              value={form.locale ?? quote.locale}
+              onValue={(value) => {
+                change({ locale: localeSchema.parse(value) });
+              }}
+              options={LANGUAGES}
+            />
           </section>
 
           <Assistant quoteId={quote.id} hasLines={form.lines.length > 0} onDraft={acceptDraft} onUndo={removeDraft} />
@@ -300,6 +320,7 @@ function Draft({ data, initial, saved, onReload }: DraftProps) {
                     costCents: null,
                     reason: null,
                     quantityCheck: null,
+                    optional: false,
                   },
                   "description",
                 );
@@ -336,32 +357,25 @@ function Draft({ data, initial, saved, onReload }: DraftProps) {
 
           <section className="card">
             <h2>{t.editor.notes}</h2>
-            <Field label={t.editor.customerNotes} error={problem("notes")}>
-              {(ids) => (
-                <textarea
-                  {...ids}
-                  rows={3}
-                  maxLength={5000}
-                  value={form.notes}
-                  onChange={(event) => {
-                    change({ notes: event.target.value });
-                  }}
-                />
-              )}
-            </Field>
-            <Field label={t.editor.privateNotes} hint={t.editor.privateHint} error={problem("privateNotes")}>
-              {(ids) => (
-                <textarea
-                  {...ids}
-                  rows={3}
-                  maxLength={5000}
-                  value={form.privateNotes}
-                  onChange={(event) => {
-                    change({ privateNotes: event.target.value });
-                  }}
-                />
-              )}
-            </Field>
+            <TextAreaField
+              label={t.editor.customerNotes}
+              error={problem("notes")}
+              maxLength={5000}
+              value={form.notes}
+              onValue={(notes) => {
+                change({ notes });
+              }}
+            />
+            <TextAreaField
+              label={t.editor.privateNotes}
+              hint={t.editor.privateHint}
+              error={problem("privateNotes")}
+              maxLength={5000}
+              value={form.privateNotes}
+              onValue={(privateNotes) => {
+                change({ privateNotes });
+              }}
+            />
           </section>
 
           <Photos quoteId={quote.id} readOnly={false} />
@@ -373,13 +387,26 @@ function Draft({ data, initial, saved, onReload }: DraftProps) {
           <div className="actions">
             <button
               type="button"
-              className="primary"
               onClick={() => {
                 setDialog("preview");
               }}
             >
               {t.editor.preview}
             </button>
+            {user.role === "owner" ? (
+              <button
+                type="button"
+                className="primary"
+                disabled={!isReady}
+                onClick={() => {
+                  setDialog("send");
+                }}
+              >
+                {t.sending.send}
+              </button>
+            ) : (
+              <p className="hint">{t.sending.ownerOnly}</p>
+            )}
             {/* A copy is made from what is saved, so it waits for the save. */}
             {status === "saved" && draft !== null && <DuplicateButton id={quote.id} />}
           </div>
@@ -421,24 +448,38 @@ function Draft({ data, initial, saved, onReload }: DraftProps) {
       )}
       {dialog === "preview" && (
         <Dialog
-          title={t.document.previewTitle}
+          title={t.preview.title}
           wide
           onClose={() => {
             setDialog(null);
           }}
         >
-          <p className="hint">{t.document.previewNote}</p>
           {draft === null && (
             <p className="notice warn" role="alert">
-              {t.document.previewIncomplete}
+              {t.preview.incomplete}
             </p>
           )}
           {live === null ? (
             <p className="notice danger">{t.editor.tooLarge}</p>
           ) : (
-            <QuoteDocument quote={preview(form, data, customer)} locale={company.locale} logoUrl={logo} />
+            <QuoteDocument quote={preview(form, data, customer)} logoUrl={logo} />
           )}
         </Dialog>
+      )}
+      {dialog === "send" && isReady && (
+        <SendQuote
+          quoteId={quote.id}
+          version={quote.version}
+          document={preview(form, data, customer)}
+          logoUrl={logo}
+          customerEmail={customer.email}
+          saver={saver}
+          isSaved={status === "saved"}
+          onClose={() => {
+            setDialog(null);
+          }}
+          onSent={onSent}
+        />
       )}
     </>
   );
@@ -450,6 +491,8 @@ function preview(form: QuoteForm, { quote, company }: QuoteData, customer: Quote
   const days = Number(form.validityDays);
   return customerDocument({
     ...content,
+    locale: form.locale ?? quote.locale,
+    sentOn: null,
     companyName: company.name,
     customerName: customer.name,
     customerAddress: customer.address,
