@@ -1,32 +1,88 @@
-import { createSession, deleteSession, getCompany, listUsers } from "@ai-quotes/db";
-import { roleSchema } from "@ai-quotes/domain";
+import { createSession, deleteSession, findSignIn, getCompany, getUser, listUsers, type User } from "@ai-quotes/db";
+import { roleSchema, type TenantId } from "@ai-quotes/domain";
 import { Hono } from "hono";
 import { z } from "zod";
-import { inCompany, readBody, signedIn, type AppDependencies, type AppEnv } from "../context.ts";
+import { AttemptLimit } from "../attempt-limit.ts";
+import {
+  clientAddress,
+  inCompany,
+  PUBLIC_BODY_LIMIT,
+  readBody,
+  signedIn,
+  type AppContext,
+  type AppDependencies,
+  type AppEnv,
+} from "../context.ts";
 import { ApiError } from "../errors.ts";
+import { MAX_PASSWORD_LENGTH, NOBODY, verifyPassword } from "../password.ts";
 import { createToken, hashToken } from "../tokens.ts";
 
 const SESSION_HOURS = 12;
+/** Attempts on one address of email, from anywhere, in fifteen minutes. */
+const MAX_PER_EMAIL = 100;
+
 const demoBody = z.strictObject({ role: roleSchema });
+const passwordBody = z.strictObject({
+  email: z.string().trim().toLowerCase().min(1).max(254),
+  password: z.string().min(1).max(MAX_PASSWORD_LENGTH),
+});
 
 export function sessionRoutes(deps: AppDependencies) {
   const routes = new Hono<AppEnv>();
+  const byAddress = new AttemptLimit(deps.now);
+  const byEmail = new AttemptLimit(deps.now, MAX_PER_EMAIL);
+
+  /** Opens a session for a user of a company and answers with its token. */
+  async function open(c: AppContext, tenantId: TenantId, find: () => Promise<string | undefined>) {
+    const token = createToken(tenantId, deps.randomBytes);
+    const tokenHash = await hashToken(token);
+    const now = deps.now();
+    const expiresAt = new Date(now.getTime() + SESSION_HOURS * 3_600_000);
+    const userId = await find();
+    if (userId === undefined) throw new ApiError(404, "not_found", "We could not find that.");
+    const user: User = await deps.database.withTenant(tenantId, async (tx) => {
+      await createSession(tx, { tokenHash, userId, expiresAt }, now);
+      return getUser(tx, userId);
+    });
+    return c.json({ token, expiresAt, user }, 201);
+  }
+
+  /** How this install lets people in, for the first screen. */
+  routes.get("/options", (c) =>
+    c.json({ demo: deps.demoTenantId !== null, password: deps.passwordSignIn !== undefined }),
+  );
 
   routes.post("/demo", async (c) => {
     const { role } = await readBody(c, demoBody);
     const tenantId = deps.demoTenantId;
     if (tenantId === null) throw new ApiError(404, "not_found", "We could not find that.");
-    const token = createToken(tenantId, deps.randomBytes);
-    const tokenHash = await hashToken(token);
-    const now = deps.now();
-    const expiresAt = new Date(now.getTime() + SESSION_HOURS * 3_600_000);
-    const user = await deps.database.withTenant(tenantId, async (tx) => {
-      const [first] = await listUsers(tx, role);
-      if (first !== undefined) await createSession(tx, { tokenHash, userId: first.id, expiresAt }, now);
-      return first;
-    });
-    if (user === undefined) throw new ApiError(404, "not_found", "We could not find that.");
-    return c.json({ token, expiresAt, user }, 201);
+    return open(c, tenantId, () => deps.database.withTenant(tenantId, async (tx) => (await listUsers(tx, role))[0]?.id));
+  });
+
+  routes.post("/", async (c) => {
+    if (deps.passwordSignIn === undefined) throw new ApiError(404, "not_found", "We could not find that.");
+    const { email, password } = await readBody(c, passwordBody, PUBLIC_BODY_LIMIT);
+    const address = clientAddress(c);
+    if (byAddress.isBlocked(address) || byEmail.isBlocked(email)) {
+      throw new ApiError(429, "too_many_attempts", "Too many attempts. Please wait a few minutes and try again.");
+    }
+    // Counted before the slow check, so many requests at once cannot all get through.
+    byAddress.recordFailure(address);
+    byEmail.recordFailure(email);
+
+    let checked = false;
+    for (const tenantId of await deps.passwordSignIn.companies()) {
+      const found = await deps.database.withTenant(tenantId, (tx) => findSignIn(tx, email));
+      if (found === null) continue;
+      checked = true;
+      if (!(await verifyPassword(password, found.passwordHash))) continue;
+      byAddress.forgive(address);
+      byEmail.forgive(email);
+      return open(c, tenantId, () => Promise.resolve(found.id));
+    }
+    if (!checked) await verifyPassword(password, NOBODY);
+    // The same words for a wrong address and a wrong password.
+    throw new ApiError(401, "wrong_sign_in", "That email or password is not right.");
   });
 
   routes.get("/", signedIn(deps), async (c) => {

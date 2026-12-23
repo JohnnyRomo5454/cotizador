@@ -98,6 +98,39 @@ export async function createUser(tx: TenantTransaction, user: User): Promise<voi
   ]);
 }
 
+const signInSchema = z.object({ id: z.uuid(), passwordHash: z.string() });
+export type SignInRecord = z.infer<typeof signInSchema>;
+
+const emailKey = (email: string) => email.trim().toLowerCase();
+
+/** The active user who signs in with this address, or `null`. */
+export async function findSignIn(tx: TenantTransaction, email: string): Promise<SignInRecord | null> {
+  const rows = await tx.query(`SELECT id, password_hash AS "passwordHash" FROM "user" WHERE active AND email = $1`, [
+    emailKey(email),
+  ]);
+  return parseRows(signInSchema, rows)[0] ?? null;
+}
+
+/** Sets or replaces how a user signs in, and signs them out everywhere. */
+export async function setSignIn(
+  tx: TenantTransaction,
+  userId: string,
+  signIn: { readonly email: string; readonly passwordHash: string },
+): Promise<void> {
+  const rows = await tx.query(`UPDATE "user" SET email = $1, password_hash = $2 WHERE id = $3 RETURNING id`, [
+    emailKey(signIn.email),
+    signIn.passwordHash,
+    userId,
+  ]);
+  if (rows.length === 0) throw new DataError("not_found");
+  await tx.query("DELETE FROM session WHERE user_id = $1", [userId]);
+}
+
+/** One user by id, active or not. */
+export async function getUser(tx: TenantTransaction, userId: string): Promise<User> {
+  return parseRow(userSchema, await tx.query(`SELECT id, name, role FROM "user" WHERE id = $1`, [userId]));
+}
+
 /** Active users with a role, oldest id first. */
 export async function listUsers(tx: TenantTransaction, role: Role): Promise<User[]> {
   return parseRows(

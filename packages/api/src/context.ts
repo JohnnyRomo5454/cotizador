@@ -16,6 +16,11 @@ export interface AppDependencies {
   readonly randomBytes: RandomBytes;
   /** The company anyone may enter with one click, or `null` outside a demo. */
   readonly demoTenantId: TenantId | null;
+  /**
+   * Turns on signing in with an email and a password, for a real install, and
+   * says which companies to look in.
+   */
+  readonly passwordSignIn?: { readonly companies: () => Promise<readonly TenantId[]> };
   /** The model that drafts quotes and what each company may use, or `null` to write them by hand. */
   readonly assistant: { readonly model: DraftModel; readonly limits: AiLimits } | null;
   readonly renderPdf: RenderQuotePdf;

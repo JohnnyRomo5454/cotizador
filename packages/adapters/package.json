@@ -8,12 +8,15 @@
   "exports": {
     ".": "./src/index.ts",
     "./browser": "./src/browser.ts",
-    "./pdf": "./src/pdf/index.ts"
+    "./pdf": "./src/pdf/index.ts",
+    "./disk": "./src/disk.ts",
+    "./resend": "./src/resend.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@ai-quotes/domain": "*"
+    "@ai-quotes/domain": "*",
+    "zod": "^4.6.7"
   }
 }

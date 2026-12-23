@@ -178,7 +178,10 @@ export function answersSuite(engine: string, openDatabase: () => Promise<Databas
         const sent = await sentQuote(company);
         await database.transaction(async (tx) => {
           await tx.executeScript("ALTER TABLE quote_version DISABLE TRIGGER frozen_version");
-          await tx.query("UPDATE quote_version SET notes = 'Altered' WHERE quote_id = $1", [sent.id]);
+          // An owner that is not a superuser sees no row until it says which company it means.
+          await tx.query("SELECT set_config('app.tenant_id', $1, true)", [company.tenantId]);
+          const altered = await tx.query("UPDATE quote_version SET notes = 'Altered' WHERE quote_id = $1 RETURNING 1", [sent.id]);
+          expect(altered).toHaveLength(1);
           await tx.executeScript("ALTER TABLE quote_version ENABLE TRIGGER frozen_version");
         });
         await expect(accept(company, sent.id)).rejects.toMatchObject({ code: "version_altered" });

@@ -364,7 +364,8 @@ export function repositorySuite(engine: string, openDatabase: () => Promise<Data
           expect(second).toEqual(first);
         }
         const [once, again] = await Promise.all([accept(company, id), accept(company, id)]);
-        expect([once.isNew, again.isNew]).toEqual([true, false]);
+        // Which of the two arrives first is up to the database; only one counts.
+        expect([once.isNew, again.isNew].sort()).toEqual([false, true]);
         expect(again.quote).toEqual(once.quote);
         const quote = await company.run((tx) => getQuote(tx, id));
         expect(quote).toMatchObject({ status: "accepted", validUntil: "2026-06-09" });

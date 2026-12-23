@@ -405,6 +405,16 @@ export const migrations: readonly Migration[] = [
       CREATE POLICY company_directory ON company FOR SELECT TO CURRENT_USER USING (true);
     `,
   },
+  {
+    id: "0005_sign_in",
+    sql: `
+      -- Who can sign in to a real install. The demo's users have neither.
+      ALTER TABLE "user" ADD COLUMN email text, ADD COLUMN password_hash text;
+      ALTER TABLE "user" ADD CONSTRAINT user_sign_in CHECK ((email IS NULL) = (password_hash IS NULL));
+      -- One person per address in a company. Addresses are stored in lower case.
+      CREATE UNIQUE INDEX user_email ON "user" (tenant_id, email);
+    `,
+  },
 ];
 
 const appliedRowsSchema = z.array(z.object({ id: z.string() }));
@@ -419,10 +429,21 @@ export async function migrate(database: Database): Promise<void> {
     await tx.query("CREATE TABLE IF NOT EXISTS schema_migration (id text PRIMARY KEY)");
     const rows = appliedRowsSchema.parse(await tx.query("SELECT id FROM schema_migration"));
     const applied = new Set(rows.map((row) => row.id));
+    const known = new Set(migrations.map((migration) => migration.id));
+    // Running over a newer schema could write data the newer app does not expect.
+    if ([...applied].some((id) => !known.has(id))) throw new NewerDatabaseError();
     for (const migration of migrations) {
       if (applied.has(migration.id)) continue;
       await tx.executeScript(migration.sql);
       await tx.query("INSERT INTO schema_migration (id) VALUES ($1)", [migration.id]);
     }
   });
+}
+
+/** Thrown when the database was last used by a newer version of the app. */
+export class NewerDatabaseError extends Error {
+  constructor() {
+    super("This database was written by a newer version of the app.");
+    this.name = "NewerDatabaseError";
+  }
 }

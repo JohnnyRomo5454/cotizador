@@ -12,8 +12,10 @@ const MAX_ADDRESSES = 10_000;
 export class AttemptLimit {
   private readonly failures = new Map<string, { count: number; until: number }>();
   private readonly now: () => Date;
-  constructor(now: () => Date) {
+  private readonly max: number;
+  constructor(now: () => Date, max = MAX_FAILURES) {
     this.now = now;
+    this.max = max;
   }
 
   isBlocked(address: string): boolean {
@@ -23,7 +25,13 @@ export class AttemptLimit {
       this.failures.delete(address);
       return false;
     }
-    return entry.count >= MAX_FAILURES;
+    return entry.count >= this.max;
+  }
+
+  /** Takes back one attempt that turned out to be good. */
+  forgive(address: string): void {
+    const entry = this.failures.get(address);
+    if (entry !== undefined && entry.count > 0) entry.count -= 1;
   }
 
   recordFailure(address: string): void {
