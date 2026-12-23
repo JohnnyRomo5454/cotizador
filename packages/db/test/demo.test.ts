@@ -1,3 +1,4 @@
+import { calendarDateIn, tenantIdSchema, transition, type QuoteState } from "@ai-quotes/domain";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import {
   createTenantDatabase,
@@ -11,6 +12,7 @@ import {
   type Database,
   type TenantDatabase,
 } from "../src/index.ts";
+import { DEMO_COMPANY, DEMO_QUOTES } from "../src/demo-data.ts";
 import { newId, NOW } from "./support.ts";
 
 const PAGE = { limit: 100, offset: 0 };
@@ -44,4 +46,47 @@ it("uses only invented contact details", async () => {
       expect(customer.phone).toMatch(/^555-01\d\d$/);
     }
   });
+});
+
+const MS_PER_DAY = 86_400_000;
+
+// Late on 22 December in Chicago. Counting back from here crosses the end of
+// summer time, which once left the "expired" sample still valid.
+it("can be created in the hour that summer time used to break", async () => {
+  const tenantId = tenantIdSchema.parse("de300000-0000-4000-8000-000000000002");
+  await seedDemo(db, { now: new Date("2026-12-23T05:30:00Z"), newId, tenantId });
+  await db.withTenant(tenantId, async (tx) => {
+    const { total } = await listQuotes(tx, { search: "", status: "expired", customerId: null }, PAGE);
+    expect(total).toBe(1);
+  });
+});
+
+it("has stories that can happen whenever the demo is opened, all year round", () => {
+  const impossible = new Set<string>();
+  const start = Date.parse("2027-01-01T00:00:00Z");
+  for (let day = 0; day < 730; day += 1) {
+    // Around midnight in Chicago, winter and summer, and in the middle of the day.
+    for (const hour of [4.5, 5.5, 6.5, 18]) {
+      const now = start + day * MS_PER_DAY + hour * 3_600_000;
+      for (const sample of DEMO_QUOTES) {
+        let state: QuoteState = { status: "draft", version: 1, validUntil: null };
+        for (const [type, daysAgo] of sample.story) {
+          const today = calendarDateIn(DEMO_COMPANY.timeZone, new Date(now - daysAgo * MS_PER_DAY));
+          const version = state.version;
+          const result = transition(
+            state,
+            type === "send"
+              ? { type, version, today, validityDays: DEMO_COMPANY.validityDays, issues: [] }
+              : { type, version, today },
+          );
+          if (result.outcome === "rejected") {
+            impossible.add(`${sample.title}: ${type} is ${result.reason} at ${new Date(now).toISOString()}`);
+            break;
+          }
+          state = result.state;
+        }
+      }
+    }
+  }
+  expect([...impossible].slice(0, 3)).toEqual([]);
 });

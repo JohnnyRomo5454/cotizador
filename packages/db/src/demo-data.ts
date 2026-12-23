@@ -142,7 +142,8 @@ export const DEMO_QUOTES: readonly DemoQuote[] = [
     title: "Backyard deck",
     daysAgo: 75,
     lines: [["Build deck", 22_300], ["Permit handling", 1_000], ["General labor", 6_000]],
-    story: [["send", 74], ["view", 73], ["expire", 43]],
+    // Two days past the last one: a change of clocks can move a date by one.
+    story: [["send", 74], ["view", 73], ["expire", 42]],
   },
   {
     customer: 0,
