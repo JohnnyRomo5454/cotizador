@@ -10,6 +10,11 @@ export default defineConfig({
   // https://pglite.dev/docs/bundler-support#vite
   optimizeDeps: { exclude: ["@electric-sql/pglite"] },
   worker: { format: "es" },
-  // The app, and a technical page that proves the backend runs in the browser.
-  build: { rolldownOptions: { input: [page("index.html"), page("backend-check.html")] } },
+  // The app, and a technical page that proves the backend runs in the browser and
+  // that the browser tests use. What gets published (PUBLISH=1) is the app alone.
+  build: {
+    rolldownOptions: {
+      input: process.env["PUBLISH"] === "1" ? [page("index.html")] : [page("index.html"), page("backend-check.html")],
+    },
+  },
 });

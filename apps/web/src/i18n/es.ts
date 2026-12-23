@@ -23,7 +23,6 @@ export const es: Dictionary = {
   },
   nav: { label: "Principal", quotes: "Cotizaciones", customers: "Clientes", prices: "Precios", settings: "Ajustes" },
   start: {
-    loading: "Preparando tu demo. La primera visita tarda unos segundos.",
     failedTitle: "La demo no pudo arrancar",
     failed: "La demo no pudo abrir sus datos en este navegador. Inténtalo de nuevo o reiníciala. Necesita una versión reciente de Chrome, Edge, Firefox o Safari.",
     failedServerTitle: "No hay conexión",
@@ -39,7 +38,7 @@ export const es: Dictionary = {
     demo: "Demo: las empresas, personas y precios son inventados.",
     tour: "Hacer el recorrido de 5 pasos",
     tourHint: "Entra como dueño y muestra el camino desde un trabajo hasta una cotización aceptada.",
-    preparing: "Preparando tu demo. La primera visita tarda unos segundos.",
+    preparing: "Preparando tu demo. La primera visita descarga unos 6 MB; con una conexión lenta puede tardar un minuto.",
     signInTitle: "Entrar",
     email: "Correo",
     password: "Contraseña",

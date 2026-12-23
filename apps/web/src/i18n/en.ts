@@ -23,7 +23,6 @@ export const en = {
   },
   nav: { label: "Main", quotes: "Quotes", customers: "Customers", prices: "Price list", settings: "Settings" },
   start: {
-    loading: "Preparing your demo. The first visit takes a few seconds.",
     failedTitle: "The demo could not start",
     failed: "The demo could not open its data in this browser. Try again, or reset the demo to start over. It needs a recent version of Chrome, Edge, Firefox or Safari.",
     failedServerTitle: "Cannot connect",
@@ -39,7 +38,7 @@ export const en = {
     demo: "Demo: all companies, people and prices are invented.",
     tour: "Take the 5-step tour",
     tourHint: "Enters as the owner and shows the way from a job to an accepted quote.",
-    preparing: "Preparing your demo. The first visit takes a few seconds.",
+    preparing: "Preparing your demo. The first visit downloads about 6 MB, so a slow connection can take a minute.",
     signInTitle: "Sign in",
     email: "Email",
     password: "Password",
