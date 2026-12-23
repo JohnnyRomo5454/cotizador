@@ -1,6 +1,7 @@
 import type { FileStorage } from "@ai-quotes/adapters";
-import { findSessionUser, type Actor, type TenantDatabase, type TenantTransaction, type User } from "@ai-quotes/db";
-import { sniffImageType, type TenantId } from "@ai-quotes/domain";
+import type { DraftModel } from "@ai-quotes/ai";
+import { findSessionUser, type Actor, type AiLimits, type TenantDatabase, type TenantTransaction, type User } from "@ai-quotes/db";
+import { removeImageMetadata, sniffImageType, type TenantId } from "@ai-quotes/domain";
 import type { Context, MiddlewareHandler } from "hono";
 import { z } from "zod";
 import { ApiError, invalidInput } from "./errors.ts";
@@ -15,6 +16,8 @@ export interface AppDependencies {
   readonly randomBytes: RandomBytes;
   /** The company anyone may enter with one click, or `null` outside a demo. */
   readonly demoTenantId: TenantId | null;
+  /** The model that drafts quotes and what each company may use, or `null` to write them by hand. */
+  readonly assistant: { readonly model: DraftModel; readonly limits: AiLimits } | null;
   /** Receives unexpected failures. The caller of the API never sees them. */
   readonly onUnexpectedError: (error: unknown) => void;
 }
@@ -108,11 +111,16 @@ export async function readBytes(request: Request, limit: number): Promise<Uint8A
   return bytes;
 }
 
-/** Reads a picture, judged by its bytes and not by the type the caller claims. */
+/**
+ * Reads a picture, judged by its bytes and not by the type the caller claims.
+ * What the camera wrote in it, such as the place, is removed here, so it is
+ * never stored even if the picture did not come from the app.
+ */
 export async function readImage(c: AppContext, limit: number) {
-  const bytes = await readBytes(c.req.raw, limit);
-  const type = sniffImageType(bytes);
-  if (type === null) {
+  const original = await readBytes(c.req.raw, limit);
+  const type = sniffImageType(original);
+  const bytes = removeImageMetadata(original);
+  if (type === null || bytes === null) {
     throw new ApiError(422, "unsupported_file", "Choose a JPEG, PNG or WebP picture.");
   }
   return { bytes, type };

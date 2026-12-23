@@ -43,6 +43,7 @@ function backendOf(demoTenantId: TenantId): Backend {
       return new Uint8Array(length).fill(next % 256);
     },
     demoTenantId,
+    assistant: null,
     onUnexpectedError: (error) => {
       throw error;
     },
@@ -91,15 +92,29 @@ describe("startServer", () => {
 
 describe("readConfig", () => {
   it("works with no settings at all, treats blank ones as missing and keeps the demo off", () => {
-    const defaults = { HOST: "127.0.0.1", PORT: 8787, DATA_DIR: ".data/pglite", DEMO_MODE: false };
+    const defaults = {
+      HOST: "127.0.0.1", PORT: 8787, DATA_DIR: ".data/pglite", DEMO_MODE: false,
+      liveAssistant: null, aiLimits: { callsPerDay: 50, microsPerMonth: 20_000_000 },
+    };
     expect(readConfig({})).toEqual(defaults);
-    expect(readConfig({ HOST: "", PORT: "", DATA_DIR: "", DEMO_MODE: "" })).toEqual(defaults);
+    expect(readConfig({ HOST: "", PORT: "", DATA_DIR: "", DEMO_MODE: "", ANTHROPIC_API_KEY: "", AI_MODEL: "" })).toEqual(defaults);
   });
 
-  it.each([{ PORT: "abc" }, { PORT: "-1" }, { PORT: "70000" }, { PORT: "80.5" }, { DEMO_MODE: "yes" }])(
+  it.each([{ PORT: "abc" }, { PORT: "-1" }, { PORT: "70000" }, { PORT: "80.5" }, { DEMO_MODE: "yes" }, { AI_CALLS_PER_DAY: "-1" }])(
     "refuses %o",
     (env) => {
       expect(() => readConfig(env)).toThrow();
     },
   );
+
+  it("turns the live assistant on only with its model and prices, and names what is missing", () => {
+    const live = { ANTHROPIC_API_KEY: "test-key", AI_MODEL: "some-model", AI_PRICE_INPUT: "3", AI_PRICE_OUTPUT: "15" };
+    expect(readConfig({ ...live, AI_DOLLARS_PER_MONTH: "7.5" })).toMatchObject({
+      liveAssistant: { apiKey: "test-key", model: "some-model", price: { input: 3, output: 15 } },
+      aiLimits: { microsPerMonth: 7_500_000 },
+    });
+    const incomplete = () => readConfig({ ...live, AI_MODEL: "", AI_PRICE_OUTPUT: "" });
+    expect(incomplete).toThrow("AI_MODEL, AI_PRICE_OUTPUT");
+    expect(incomplete).not.toThrow("test-key");
+  });
 });

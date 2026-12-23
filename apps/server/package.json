@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@ai-quotes/adapters": "*",
+    "@ai-quotes/ai": "*",
     "@ai-quotes/api": "*",
     "@ai-quotes/db": "*",
     "@hono/node-server": "^2.1.13",

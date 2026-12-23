@@ -2,7 +2,7 @@ import { DataError, TransitionError, type DataErrorCode } from "@ai-quotes/db";
 import { AmountTooLargeError, type RejectionReason } from "@ai-quotes/domain";
 import type { z } from "zod";
 
-type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 413 | 422 | 500;
+type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 413 | 422 | 429 | 500 | 502 | 503;
 
 export interface ErrorBody {
   readonly error: {
@@ -42,6 +42,8 @@ const DATA_ERRORS: Readonly<Record<DataErrorCode, readonly [ErrorStatus, string]
   too_many_attachments: [422, "This quote already has as many photos as it can hold."],
   attachment_conflict: [409, "That photo could not be saved. Please try adding it again."],
   import_has_errors: [422, "Some rows have errors. Fix them or choose to skip them."],
+  ai_limit_reached: [429, "Your company reached its limit for the assistant. You can keep writing the quote by hand."],
+  ai_call_conflict: [409, "That request belongs to another quote. Please try again."],
 };
 
 const TRANSITION_ERRORS: Readonly<Record<RejectionReason, readonly [ErrorStatus, string]>> = {

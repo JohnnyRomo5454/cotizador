@@ -40,6 +40,7 @@ async function startBackends(): Promise<[Backend, Backend]> {
       newId: () => crypto.randomUUID(),
       randomBytes: (length) => crypto.getRandomValues(new Uint8Array(length)),
       demoTenantId: tenantId,
+      assistant: null,
       onUnexpectedError: (error) => {
         console.error("Unexpected backend error", error);
       },

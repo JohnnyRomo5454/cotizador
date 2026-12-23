@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { quantityThousandthsSchema, centsSchema } from "./amounts.ts";
-import { adjustmentSchema, hasUniqueIds, taxSchema, unitSchema } from "./quote-input.ts";
+import { adjustmentSchema, hasUniqueIds, quantityCheckSchema, taxSchema, unitSchema } from "./quote-input.ts";
 import { lineTextSchema, longTextSchema } from "./text.ts";
 import { isKnownTimeZone, validityDaysSchema } from "./validity.ts";
 
@@ -46,6 +46,10 @@ export const draftLineSchema = z.strictObject({
   quantityThousandths: quantityThousandthsSchema,
   /** `null` means "no price yet". Leave it out to use the price list. */
   unitPriceCents: centsSchema.nullable().optional(),
+  /** Why the assistant proposed the line. Never shown to the customer. */
+  reason: lineTextSchema(300).nullable().optional(),
+  /** Set until someone confirms a proposed quantity. */
+  quantityCheck: quantityCheckSchema.nullable().optional(),
 });
 export type DraftLine = z.infer<typeof draftLineSchema>;
 

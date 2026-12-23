@@ -14,7 +14,11 @@ export type DataErrorCode =
   /** The id already names a file of another quote. */
   | "attachment_conflict"
   /** The import has rows with errors and skipping them was not requested. */
-  | "import_has_errors";
+  | "import_has_errors"
+  /** The company used up its calls for the day or its budget for the month. */
+  | "ai_limit_reached"
+  /** The id already names a call for another quote. */
+  | "ai_call_conflict";
 
 /** An expected failure with a stable code. Anything else is a bug. */
 export class DataError extends Error {

@@ -19,6 +19,7 @@
     "typecheck": "npm run typecheck --workspaces && tsc -p tsconfig.json",
     "test": "vitest run",
     "test:browser": "npm run build && node scripts/ensure-browser.ts && playwright test",
+    "eval": "node evals/report.ts",
     "build": "npm run build -w @ai-quotes/web",
     "dev": "npm run dev -w @ai-quotes/web",
     "demo": "npm run build && npm run preview -w @ai-quotes/web -- --open",

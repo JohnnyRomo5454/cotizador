@@ -27,6 +27,7 @@ import {
 } from "../context.ts";
 import { can } from "../permissions.ts";
 import { quoteView } from "../views.ts";
+import { draftWithAssistant } from "./assistant.ts";
 import { attachmentRoutes } from "./attachments.ts";
 
 const versionSchema = z.coerce.number().int().min(1).max(1_000_000);
@@ -102,6 +103,8 @@ export function quoteRoutes(deps: AppDependencies) {
     );
     return c.json({ quote: view(c)(quote) });
   });
+
+  routes.post("/:id/assistant-draft", requires("ai:use"), async (c) => c.json(await draftWithAssistant(deps, c)));
 
   routes.route("/:id/attachments", attachmentRoutes(deps));
 

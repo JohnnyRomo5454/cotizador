@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@ai-quotes/adapters": "*",
+    "@ai-quotes/ai": "*",
     "@ai-quotes/api": "*",
     "@ai-quotes/db": "*",
     "@ai-quotes/domain": "*",

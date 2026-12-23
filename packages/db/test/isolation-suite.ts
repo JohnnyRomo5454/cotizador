@@ -11,13 +11,14 @@ import {
   migrate,
   recordAcceptance,
   saveDraft,
+  startAiCall,
   type Database,
   type TenantDatabase,
 } from "../src/index.ts";
-import { draftOf, listLine, newId, NOW, setUpCompany, startQuote, type TestCompany } from "./support.ts";
+import { draftOf, listLine, newId, NO_LIMITS, NOW, setUpCompany, startQuote, type TestCompany } from "./support.ts";
 
 const TABLES = [
-  "acceptance", "attachment", "company", "customer", "event", "price_item", "public_link",
+  "acceptance", "ai_call", "attachment", "company", "customer", "event", "price_item", "public_link",
   "quote", "quote_line", "quote_version", "session", "user",
 ];
 
@@ -30,6 +31,7 @@ async function fillEveryTable(company: TestCompany): Promise<string> {
     await addAttachment(tx, {
       id: newId(), quoteId: quote.id, fileName: "f", contentType: "t", byteSize: 1, storageKey: "k", createdAt: NOW,
     });
+    await startAiCall(tx, { id: newId(), quoteId: quote.id, userId: company.userId, model: "m", reserveMicros: 1, now: NOW }, NO_LIMITS);
     await changeQuote(tx, quote.id, { type: "send", version: 1 }, company.actor);
     await createPublicLink(tx, { id: newId(), quoteId: quote.id, version: 1, tokenHash: "same", expiresAt: NOW });
     await recordAcceptance(tx, { quoteId: quote.id, version: 1, signerName: "S", acceptedAt: NOW });

@@ -136,6 +136,14 @@ export async function setPriceItemArchived(
   return parseRow(priceItemSchema, rows);
 }
 
+/** The whole active list, in a stable order. */
+export async function listActivePriceItems(tx: TenantTransaction): Promise<PriceItem[]> {
+  return parseRows(
+    priceItemSchema,
+    await tx.query(`SELECT ${COLUMNS} FROM price_item WHERE NOT archived ORDER BY category, search_text, id`),
+  );
+}
+
 export interface PriceItemFilter {
   readonly search: string;
   readonly archived: boolean;

@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { signedIn, type AppDependencies, type AppEnv } from "./context.ts";
 import { ApiError, toApiError } from "./errors.ts";
+import { assistantRoutes } from "./routes/assistant.ts";
 import { companyRoutes } from "./routes/company.ts";
 import { customerRoutes } from "./routes/customers.ts";
 import { priceItemRoutes } from "./routes/price-items.ts";
@@ -24,6 +25,7 @@ export function createApp(deps: AppDependencies) {
   app.route("/customers", customerRoutes(deps));
   app.route("/price-items", priceItemRoutes(deps));
   app.route("/quotes", quoteRoutes(deps));
+  app.route("/assistant", assistantRoutes(deps));
 
   app.notFound((c) => c.json(new ApiError(404, "not_found", "We could not find that.").body, 404));
 

@@ -12,11 +12,13 @@ export * from "./price-item.ts";
 export * from "./price-text.ts";
 export {
   adjustmentSchema,
+  quantityCheckSchema,
   quoteInputSchema,
   quoteLineSchema,
   taxSchema,
   unitSchema,
   type Adjustment,
+  type QuantityCheck,
   type QuoteInput,
   type QuoteLine,
   type Tax,
@@ -24,8 +26,10 @@ export {
 } from "./quote-input.ts";
 export * from "./records.ts";
 export * from "./tenant.ts";
-export { lineTextSchema, nameKey, searchKey } from "./text.ts";
+export { lineTextSchema, longTextSchema, nameKey, searchKey } from "./text.ts";
 export * from "./validity.ts";
 export * from "./customer-document.ts";
 export * from "./image.ts";
+export * from "./image-metadata.ts";
+export * from "./measure.ts";
 export * from "./number-text.ts";

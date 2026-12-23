@@ -1,0 +1,10 @@
+{
+  "cases": 53,
+  "perfect": 51,
+  "expectedLines": 82,
+  "rightLines": 80,
+  "extraLines": 2,
+  "guessedQuantities": 0,
+  "wrongQuantities": 0,
+  "knownMisses": ["dictated-es", "changed-mind"]
+}

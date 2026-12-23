@@ -1,7 +1,9 @@
+export * from "./ai-calls.ts";
 export * from "./companies.ts";
 export * from "./customers.ts";
 export type { Database, Queryable, TenantDatabase, TenantTransaction } from "./database.ts";
 export { DEMO_TENANT_ID, seedDemo } from "./demo.ts";
+export { DEMO_PRICES } from "./demo-data.ts";
 export { DataError, TransitionError, type DataErrorCode } from "./errors.ts";
 export { migrate } from "./migrations.ts";
 export { openPglite } from "./pglite.ts";

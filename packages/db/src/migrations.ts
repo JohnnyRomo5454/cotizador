@@ -13,8 +13,8 @@ const CURRENT_TENANT = "nullif(current_setting('app.tenant_id', true), '')::uuid
 /** Largest integer that JavaScript numbers hold exactly. */
 const MAX_INTEGER = String(Number.MAX_SAFE_INTEGER);
 
-/** Tables and what the application role may do with them. History cannot be rewritten. */
-const TABLES = {
+/** The first tables and what the application role may do with them. History cannot be rewritten. */
+const FIRST_TABLES = {
   company: "SELECT, INSERT, UPDATE",
   user: "SELECT, INSERT, UPDATE",
   session: "SELECT, INSERT, DELETE",
@@ -33,17 +33,20 @@ const TABLES = {
 const TENANT_COLUMN = `tenant_id uuid NOT NULL DEFAULT ${CURRENT_TENANT}`;
 const TENANT_REFERENCE = `${TENANT_COLUMN} REFERENCES company (tenant_id)`;
 
-const isolation = Object.entries(TABLES)
-  .map(
-    // Without a tenant the setting is empty, the comparison is null and no row matches.
-    ([table, privileges]) => `
-      ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY;
-      ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY;
-      CREATE POLICY tenant_isolation ON "${table}"
-        USING (tenant_id = ${CURRENT_TENANT}) WITH CHECK (tenant_id = ${CURRENT_TENANT});
-      GRANT ${privileges} ON "${table}" TO ${APP_ROLE};`,
-  )
-  .join("\n");
+/** What every table needs so that the database itself keeps companies apart. */
+function isolate(tables: Readonly<Record<string, string>>): string {
+  return Object.entries(tables)
+    .map(
+      // Without a tenant the setting is empty, the comparison is null and no row matches.
+      ([table, privileges]) => `
+        ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY;
+        CREATE POLICY tenant_isolation ON "${table}"
+          USING (tenant_id = ${CURRENT_TENANT}) WITH CHECK (tenant_id = ${CURRENT_TENANT});
+        GRANT ${privileges} ON "${table}" TO ${APP_ROLE};`,
+    )
+    .join("\n");
+}
 
 const migrations: readonly Migration[] = [
   {
@@ -263,13 +266,47 @@ const migrations: readonly Migration[] = [
       CREATE TRIGGER frozen_line BEFORE INSERT OR UPDATE OR DELETE ON quote_line
         FOR EACH ROW EXECUTE FUNCTION refuse_frozen_line();
 
-      ${isolation}
+      ${isolate(FIRST_TABLES)}
     `,
   },
   {
     // The logo's bytes live in file storage. This says whether there is one, and of which type.
     id: "0002_company_logo",
     sql: "ALTER TABLE company ADD COLUMN logo_type text;",
+  },
+  {
+    id: "0003_ai_drafts",
+    sql: `
+      -- Why the assistant proposed a line, and what a person still has to confirm.
+      ALTER TABLE quote_line ADD COLUMN reason text;
+      ALTER TABLE quote_line ADD COLUMN quantity_check text
+        CHECK (quantity_check IN ('missing', 'not_stated', 'unusual', 'repeated'));
+
+      -- One row per call to a model, written before the call so that its cost is reserved.
+      CREATE TABLE ai_call (
+        ${TENANT_REFERENCE},
+        id uuid NOT NULL,
+        quote_id uuid NOT NULL,
+        user_id uuid NOT NULL,
+        model text NOT NULL,
+        status text NOT NULL CHECK (status IN ('started', 'succeeded', 'failed')),
+        input_tokens integer NOT NULL DEFAULT 0 CHECK (input_tokens >= 0),
+        output_tokens integer NOT NULL DEFAULT 0 CHECK (output_tokens >= 0),
+        -- Millionths of a dollar. While the call runs, the most it can cost.
+        cost_micros bigint NOT NULL CHECK (cost_micros BETWEEN 0 AND ${MAX_INTEGER}),
+        -- What was answered, so that a repeated request gets the same answer.
+        result jsonb,
+        started_at timestamptz NOT NULL,
+        finished_at timestamptz,
+        PRIMARY KEY (tenant_id, id),
+        FOREIGN KEY (tenant_id, quote_id) REFERENCES quote (tenant_id, id),
+        FOREIGN KEY (tenant_id, user_id) REFERENCES "user" (tenant_id, id),
+        CHECK ((status = 'started') = (finished_at IS NULL))
+      );
+      CREATE INDEX ai_call_started ON ai_call (tenant_id, started_at);
+
+      ${isolate({ ai_call: "SELECT, INSERT, UPDATE" })}
+    `,
   },
 ];
 

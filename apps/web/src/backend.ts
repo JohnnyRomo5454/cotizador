@@ -1,4 +1,5 @@
 import { browserFileStorage } from "@ai-quotes/adapters/browser";
+import { demoModel } from "@ai-quotes/ai";
 import { createApp } from "@ai-quotes/api";
 import { createTenantDatabase, DEMO_TENANT_ID } from "@ai-quotes/db";
 import { openSharedPglite } from "@ai-quotes/db/browser";
@@ -19,6 +20,7 @@ export async function startBackend(): Promise<Send> {
     newId: () => crypto.randomUUID(),
     randomBytes: (length) => crypto.getRandomValues(new Uint8Array(length)),
     demoTenantId: DEMO_TENANT_ID,
+    assistant: { model: demoModel, limits: { callsPerDay: 200, microsPerMonth: 0 } },
     onUnexpectedError: (error) => {
       // Only the kind of failure: database messages can quote customer data.
       console.error("Unexpected backend error:", error instanceof Error ? error.name : typeof error);

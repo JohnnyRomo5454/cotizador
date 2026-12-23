@@ -2,14 +2,19 @@
   "name": "@ai-quotes/ai",
   "version": "0.1.0",
   "private": true,
-  "description": "Drafting port, evals and model adapters.",
+  "description": "Drafting port, checks and model adapters.",
   "license": "UNLICENSED",
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./claude": "./src/claude.ts"
+  },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@ai-quotes/domain": "*"
+    "@ai-quotes/domain": "*",
+    "@anthropic-ai/sdk": "^1.25.0",
+    "zod": "^4.6.7"
   }
 }

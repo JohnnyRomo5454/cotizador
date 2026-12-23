@@ -18,6 +18,8 @@ import {
 
 export const NOW = new Date("2026-05-10T15:00:00Z");
 
+export const NO_LIMITS = { callsPerDay: 1_000, microsPerMonth: 1_000_000_000 };
+
 let lastId = 0;
 /** Predictable and never repeated within a test file. */
 export function newId(): string {

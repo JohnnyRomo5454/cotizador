@@ -4,6 +4,7 @@ import {
   calculateQuote,
   calendarDateIn,
   draftInputSchema,
+  quantityCheckSchema,
   QUOTE_STATUSES,
   searchKey,
   taxSchema,
@@ -48,6 +49,9 @@ const lineSchema = z.object({
   quantityThousandths: integerColumn,
   unitPriceCents: integerColumn.nullable(),
   unitCostCents: integerColumn.nullable(),
+  /** Why the assistant proposed the line. Internal. */
+  reason: z.string().nullable(),
+  quantityCheck: quantityCheckSchema.nullable(),
 });
 export type StoredLine = z.infer<typeof lineSchema>;
 
@@ -101,7 +105,7 @@ const VERSION_COLUMNS = `version, customer_id AS "customerId", title, notes,
   sent_at AS "sentAt", valid_until::text AS "validUntil", sent_parties AS "sentParties"`;
 const LINE_COLUMNS = `id, price_item_id AS "priceItemId", description, unit,
   quantity_thousandths AS "quantityThousandths", unit_price_cents AS "unitPriceCents",
-  unit_cost_cents AS "unitCostCents"`;
+  unit_cost_cents AS "unitCostCents", reason, quantity_check AS "quantityCheck"`;
 
 function pricingInput(
   content: Pick<DraftInput, "discount" | "taxes" | "deposit">,
@@ -115,6 +119,7 @@ function pricingInput(
       quantityThousandths: line.quantityThousandths,
       unitPriceCents: line.unitPriceCents,
       unitCostCents: line.unitCostCents,
+      quantityCheck: line.quantityCheck,
     })),
     discount: content.discount,
     taxes: content.taxes,
@@ -190,6 +195,8 @@ async function resolveLine(
     ...rest,
     unitPriceCents: unitPriceCents === undefined ? (source?.unitPriceCents ?? null) : unitPriceCents,
     unitCostCents: source?.unitCostCents ?? null,
+    reason: line.reason ?? null,
+    quantityCheck: line.quantityCheck ?? null,
   };
 }
 
@@ -202,10 +209,11 @@ async function insertLines(
   if (lines.length === 0) return;
   await tx.query(
     `INSERT INTO quote_line (quote_id, version, position, id, price_item_id, description, unit,
-       quantity_thousandths, unit_price_cents, unit_cost_cents)
+       quantity_thousandths, unit_price_cents, unit_cost_cents, reason, quantity_check)
      SELECT $1, $2, position, (line->>'id')::uuid, (line->>'priceItemId')::uuid,
        line->>'description', line->>'unit', (line->>'quantityThousandths')::bigint,
-       (line->>'unitPriceCents')::bigint, (line->>'unitCostCents')::bigint
+       (line->>'unitPriceCents')::bigint, (line->>'unitCostCents')::bigint,
+       line->>'reason', line->>'quantityCheck'
      FROM jsonb_array_elements($3::jsonb) WITH ORDINALITY AS item (line, position)`,
     [quoteId, version, JSON.stringify(lines)],
   );

@@ -14,6 +14,8 @@ const PERMISSIONS = {
   "costs:read": ["owner"],
   "quotes:read": ["owner", "employee"],
   "quotes:write": ["owner", "employee"],
+  "ai:use": ["owner", "employee"],
+  "ai:usage": ["owner"],
 } as const satisfies Record<string, readonly Role[]>;
 export type Permission = keyof typeof PERMISSIONS;
 

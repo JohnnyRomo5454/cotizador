@@ -75,6 +75,13 @@ describe("calculateQuote", () => {
     expect(totals.issues).toEqual([{ code: "line_without_price", lineId: "b" }]);
   });
 
+  it("reports a proposed quantity until someone confirms it", () => {
+    const totals = calculateQuote(
+      quote({ lines: [line({ id: "a", quantityCheck: "missing" }), line({ id: "b", quantityCheck: null })] }),
+    );
+    expect(totals.issues).toEqual([{ code: "quantity_to_confirm", lineId: "a" }]);
+  });
+
   it("treats zero as a real price and a real quantity", () => {
     const totals = calculateQuote(
       quote({

@@ -1,4 +1,5 @@
 import { memoryFileStorage } from "@ai-quotes/adapters";
+import { demoModel } from "@ai-quotes/ai";
 import {
   changeQuote,
   createTenantDatabase,
@@ -42,6 +43,7 @@ function appFor(demoTenantId: TenantId | null, overrides: Partial<Parameters<typ
     newId,
     randomBytes,
     demoTenantId,
+    assistant: { model: demoModel, limits: { callsPerDay: 1_000, microsPerMonth: 0 } },
     onUnexpectedError: (error) => unexpected.push(error),
     ...overrides,
   });
@@ -95,7 +97,8 @@ const firstOf = async (path: string) =>
   ).items[0]?.id ?? "";
 
 const CUSTOMER = { name: "New Customer" };
-const JPEG = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 1, 2, 3);
+/** The smallest file with the structure of a JPEG: its data, and the end. */
+const JPEG = Uint8Array.of(0xff, 0xd8, 0xff, 0xda, 0, 2, 1, 2, 3, 0xff, 0xd9);
 const PRICE_ITEM = { name: "New item", unit: "each", unitPriceCents: 100, unitCostCents: 40 };
 
 /** Ids that exist in the demo company. Created once per use so cases do not affect each other. */
@@ -198,6 +201,15 @@ const ROUTES: readonly RouteCase[] = [
       return { path: `/quotes/${quote.id}/revise`, body: { version: 1 } };
     },
   },
+  {
+    route: "POST /quotes/:id/assistant-draft", ok: 200, employee: 200, foreign: 404, bad: { requestId: "1", job: "", locale: "en" },
+    prepare: async () => ({
+      path: `/quotes/${(await make.quote()).id}/assistant-draft`,
+      body: { requestId: newId(), job: "Replace the toilet", locale: "en" },
+    }),
+  },
+  { route: "GET /assistant", ok: 200, employee: 200, foreign: 200, prepare: () => ({ path: "/assistant" }) },
+  { route: "GET /assistant/usage", ok: 200, employee: 403, foreign: 200, prepare: () => ({ path: "/assistant/usage" }) },
   { route: "GET /quotes/summary", ok: 200, employee: 200, foreign: 200, prepare: () => ({ path: "/quotes/summary" }) },
   {
     route: "GET /quotes/:id/attachments", ok: 200, employee: 200, foreign: 404,

@@ -6,6 +6,14 @@ import { lineTextSchema } from "./text.ts";
 export const unitSchema = z.enum(["hour", "each", "sq_ft", "sq_m", "linear_ft", "lump_sum"]);
 export type Unit = z.infer<typeof unitSchema>;
 
+/**
+ * Why a proposed quantity needs a person before the quote can be sent:
+ * nobody gave the measure, the number is an assumption, it is unusually
+ * large, or the same work is already in the quote.
+ */
+export const quantityCheckSchema = z.enum(["missing", "not_stated", "unusual", "repeated"]);
+export type QuantityCheck = z.infer<typeof quantityCheckSchema>;
+
 export const quoteLineSchema = z.strictObject({
   id: z.string().min(1),
   description: lineTextSchema(500),
@@ -15,6 +23,8 @@ export const quoteLineSchema = z.strictObject({
   unitPriceCents: centsSchema.nullable(),
   /** What the unit costs the contractor. Internal: never shown to the customer. */
   unitCostCents: centsSchema.nullable(),
+  /** Set on proposed lines until someone confirms the quantity, which also blocks sending. */
+  quantityCheck: quantityCheckSchema.nullable().optional(),
 });
 export type QuoteLine = z.infer<typeof quoteLineSchema>;
 

@@ -5,6 +5,7 @@ import { quoteInputSchema, type Adjustment, type QuoteInput, type Tax } from "./
 export type QuoteIssue =
   | { readonly code: "no_lines" }
   | { readonly code: "line_without_price"; readonly lineId: string }
+  | { readonly code: "quantity_to_confirm"; readonly lineId: string }
   | { readonly code: "discount_exceeds_subtotal" };
 
 export interface QuoteTotals {
@@ -54,6 +55,7 @@ export function calculateQuote(input: QuoteInput): QuoteTotals {
   if (quote.lines.length === 0) issues.push({ code: "no_lines" });
 
   const lines = quote.lines.map((line) => {
+    if ((line.quantityCheck ?? null) !== null) issues.push({ code: "quantity_to_confirm", lineId: line.id });
     if (line.unitPriceCents === null) {
       issues.push({ code: "line_without_price", lineId: line.id });
       return { id: line.id, total: null };
