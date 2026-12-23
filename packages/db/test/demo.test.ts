@@ -64,6 +64,13 @@ it("can be created in the hour that summer time used to break", async () => {
 it("has stories that can happen whenever the demo is opened, all year round", () => {
   const impossible = new Set<string>();
   const start = Date.parse("2027-01-01T00:00:00Z");
+  // The same instants come up again and again, and reading a time zone is slow.
+  const dates = new Map<number, string>();
+  const dateOf = (instant: number) => {
+    const known = dates.get(instant) ?? calendarDateIn(DEMO_COMPANY.timeZone, new Date(instant));
+    dates.set(instant, known);
+    return known;
+  };
   for (let day = 0; day < 730; day += 1) {
     // Around midnight in Chicago, winter and summer, and in the middle of the day.
     for (const hour of [4.5, 5.5, 6.5, 18]) {
@@ -71,7 +78,7 @@ it("has stories that can happen whenever the demo is opened, all year round", ()
       for (const sample of DEMO_QUOTES) {
         let state: QuoteState = { status: "draft", version: 1, validUntil: null };
         for (const [type, daysAgo] of sample.story) {
-          const today = calendarDateIn(DEMO_COMPANY.timeZone, new Date(now - daysAgo * MS_PER_DAY));
+          const today = dateOf(now - daysAgo * MS_PER_DAY);
           const version = state.version;
           const result = transition(
             state,
