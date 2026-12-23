@@ -12,7 +12,7 @@ Mensaje para cada cola:
 | [02](colas/COLA-02.md) | Datos, lista de precios y API | Opus 5.6 | Alto | ✅ |
 | [03](colas/COLA-03.md) | App del contratista | Sonnet 5.6 | Alto | ✅ |
 | [04](colas/COLA-04.md) | La IA que arma el borrador | Opus 5.6 | Alto | ✅ |
-| [05](colas/COLA-05.md) | Enlace del cliente, aceptación y PDF | Opus 5.6 | Alto | ⬜ |
+| [05](colas/COLA-05.md) | Enlace del cliente, aceptación y PDF | Opus 5.6 | Alto | 🔄 |
 | [06](colas/COLA-06.md) | Demo en vivo e instalación real | Sonnet 5.6 | Alto | ⬜ |
 | [07](colas/COLA-07.md) | Portafolio y auditoría final | Opus 5.6 | Alto | ⬜ |
 
