@@ -17,7 +17,10 @@ import { fromPglite } from "./pglite.ts";
  * @param dataDir `idb://name`, or `memory://name` when the browser cannot store anything.
  */
 export async function openSharedPglite(databaseWorker: Worker, dataDir: string): Promise<Database> {
-  return fromPglite(await PGliteWorker.create(databaseWorker, { dataDir }));
+  const database = await PGliteWorker.create(databaseWorker, { dataDir });
+  // `create` returns before the owning worker has opened and prepared the data.
+  await database.waitReady;
+  return fromPglite(database);
 }
 
 /**

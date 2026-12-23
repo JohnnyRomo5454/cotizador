@@ -17,17 +17,19 @@ const START_TIMEOUT_MS = 120_000;
 function openDatabase(dataDir: string): Promise<Database> {
   return new Promise((resolve, reject) => {
     const failures = new BroadcastChannel(failureChannel(dataDir));
+    const worker = new DatabaseWorker();
     const stop = () => {
       clearTimeout(timer);
       failures.close();
     };
     const fail = () => {
       stop();
+      // PGlite would otherwise try to open the data again and again.
+      worker.terminate();
       reject(new Error("The demo database could not be opened."));
     };
     const timer = setTimeout(fail, START_TIMEOUT_MS);
     failures.onmessage = fail;
-    const worker = new DatabaseWorker();
     worker.addEventListener("error", fail);
     openSharedPglite(worker, dataDir).then((database) => {
       stop();

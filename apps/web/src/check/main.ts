@@ -5,6 +5,7 @@ import { createTenantDatabase, DEMO_TENANT_ID, sha256Hex } from "@ai-quotes/db";
 import { openSharedPglite } from "@ai-quotes/db/browser";
 import { runBackendCheck, type Backend, type CheckResult } from "../backend-check.ts";
 import { SECOND_COMPANY } from "./companies.ts";
+import { prepareNewer, prepareOlder } from "./prepare.ts";
 import { samplePdf } from "./sample-pdf.ts";
 import DatabaseWorker from "./database.worker.ts?worker";
 import "./style.css";
@@ -81,7 +82,15 @@ async function run(): Promise<void> {
     : "Some checks did not pass.";
 }
 
-run().catch((error: unknown) => {
+/** `?prepare=older` or `newer` only leaves data behind, for the tests of the app itself. */
+async function prepare(version: string): Promise<void> {
+  await (version === "newer" ? prepareNewer() : prepareOlder());
+  element("status").textContent = "Prepared.";
+}
+
+const wanted = new URLSearchParams(location.search).get("prepare");
+
+(wanted === null ? run() : prepare(wanted)).catch((error: unknown) => {
   console.error("Backend check failed", error);
   element("status").textContent =
     "This browser could not start the demo. Please try a recent version of Chrome, Edge, Firefox or Safari.";

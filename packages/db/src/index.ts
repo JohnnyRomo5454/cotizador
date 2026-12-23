@@ -8,7 +8,7 @@ export { DEMO_PRICES } from "./demo-data.ts";
 export { DataError, TransitionError, type DataErrorCode } from "./errors.ts";
 export { sha256Hex } from "./hash.ts";
 export * from "./mail.ts";
-export { migrate, NewerDatabaseError } from "./migrations.ts";
+export { migrate, migrations, NewerDatabaseError } from "./migrations.ts";
 export { openPglite } from "./pglite.ts";
 export * from "./price-items.ts";
 export * from "./questions.ts";

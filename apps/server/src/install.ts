@@ -46,8 +46,18 @@ export async function openDatabase(config: Config, log: Log): Promise<Database> 
 }
 
 export async function startInstall(config: Config, log: Log): Promise<RunningServer> {
+  // Checked before the database is touched, so a missing build changes nothing.
   const web = await webFiles(config.WEB_DIR);
-  const database = await openDatabase(config, log);
+  return serveInstall(config, await openDatabase(config, log), web, log);
+}
+
+/** Serves an install over an open database, which it closes when it stops. */
+export async function serveInstall(
+  config: Config,
+  database: Database,
+  web: Awaited<ReturnType<typeof webFiles>>,
+  log: Log,
+): Promise<RunningServer> {
   const tenants = createTenantDatabase(database);
   const now = () => new Date();
   const newId = () => crypto.randomUUID();

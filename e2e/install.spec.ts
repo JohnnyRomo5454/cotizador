@@ -1,0 +1,87 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { expect, test } from "@playwright/test";
+import { expectAccessible, expectNoOverflow, expectSaved, watch } from "./support.ts";
+
+const PORT = 4175;
+const origin = `http://127.0.0.1:${String(PORT)}`;
+let server: ChildProcess;
+
+test.use({ baseURL: `${origin}/`, viewport: { width: 390, height: 844 } });
+
+test.beforeAll(async () => {
+  server = spawn(process.execPath, ["e2e/install-server.ts"], {
+    env: { ...process.env, PORT: String(PORT) },
+    stdio: "inherit",
+  });
+  await expect
+    .poll(async () => (await fetch(`${origin}/api/health`).catch(() => null))?.status, { timeout: 30_000 })
+    .toBe(200);
+});
+test.afterAll(() => {
+  server.kill();
+});
+
+test("a real install: sign in, quote, send, accept, with nothing of the demo", async ({ page, context, baseURL }) => {
+  const problems = watch(page, baseURL);
+  let databaseDownloaded = false;
+  page.on("request", (request) => {
+    if (/\.wasm|\.data$|database\.worker/.test(request.url())) databaseDownloaded = true;
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
+  await expect(page.getByText("Demo", { exact: false })).toHaveCount(0);
+  await expectAccessible(page, "sign in");
+  await expectNoOverflow(page, "sign in");
+
+  await page.getByLabel("Email").fill("owner@example.test");
+  await page.getByLabel("Password").fill("not the password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("alert")).toHaveText("That email or password is not right.");
+  // The browser reports the refused request itself; nothing else may be wrong.
+  expect(problems.splice(0).filter((each) => !each.includes("401"))).toEqual([]);
+
+  await page.getByLabel("Password").fill("correct horse battery");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Quotes" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "About this demo" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "New quote" }).click();
+  await page.getByLabel("What is the job?").fill("Roof repair");
+  await page.getByText("New customer").click();
+  await page.getByLabel("Customer name").fill("Ana Núñez");
+  await page.getByRole("button", { name: "Create quote" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /Quote #1/ })).toBeVisible();
+  await page.getByRole("button", { name: "Add a custom line" }).click();
+  const line = page.getByRole("group", { name: "Line 1", exact: true });
+  await line.getByLabel("Description").fill("Replace shingles");
+  await line.getByLabel("Quantity").fill("1");
+  await line.getByLabel(/price/i).fill("100");
+  await expectSaved(page);
+
+  await page.getByRole("button", { name: "Send to the customer" }).click();
+  await page.getByRole("button", { name: "Send quote" }).click();
+  await expect(page.getByText("The quote was sent.")).toBeVisible();
+  const link = await page.getByLabel("Link", { exact: true }).inputValue();
+  expect(link.startsWith(`${origin}/#/q/`)).toBe(true);
+
+  // Another browser, as the customer's would be: the link works and nothing says demo.
+  const customer = await (await context.browser()?.newContext({ viewport: { width: 390, height: 844 } }))?.newPage();
+  if (customer === undefined) throw new Error("No browser.");
+  const customerProblems = watch(customer, baseURL);
+  await customer.goto(link);
+  await expect(customer.getByRole("heading", { level: 1, name: "Quote #1 · Test Roofing" })).toBeVisible();
+  await expect(customer.getByText("Demo", { exact: false })).toHaveCount(0);
+  await customer.getByLabel("Your full name").fill("Ana Núñez");
+  await customer.getByRole("button", { name: "Accept for $100.00" }).click();
+  await expect(customer.getByTestId("quote-state")).toHaveAttribute("data-state", "accepted");
+  const download = customer.waitForEvent("download");
+  await customer.getByRole("button", { name: "Download PDF" }).click();
+  await download;
+
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: /Quote #1/ })).toBeVisible();
+  await expect(page.getByText(/^Accepted .* · Ana Núñez$/)).toBeVisible();
+  expect(customerProblems).toEqual([]);
+  expect(problems).toEqual([]);
+  expect(databaseDownloaded).toBe(false);
+});
