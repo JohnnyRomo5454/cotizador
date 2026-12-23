@@ -16,12 +16,16 @@ and what an attacker could gain.
 
 Each point is covered by an automated test.
 
-- Every database statement made for a request runs under a role restricted by
-  row-level security and tied to one company.
+- Every database statement that reads or writes a company's data for a request
+  runs under a role restricted by row-level security and tied to one company.
+  Signing in first reads the list of company ids, and nothing else, without it.
 - Reading, changing or writing another company's rows is refused by the database
   itself, not only by the application.
 - Sent quotes, their history and their acceptances cannot be rewritten, not even by the application.
-- Every route except the health check, the demo entry and the customer's page requires a session. Session tokens are stored only as hashes and expire.
+- Every route except the health check, signing in and the customer's page requires a session. Session tokens are stored only as hashes and expire after 12 hours.
+- Passwords are stored only as salted PBKDF2-HMAC-SHA256 hashes. A wrong password and an unknown email get the same answer, and after 20 wrong tries in 15 minutes an address has to wait.
+- A turned-off account cannot sign in.
+- A real install has no demo entry and no demo mailbox, sends security headers including a content security policy, limits requests per address, and does not write addresses, keys or passwords to its log.
 - Employees never receive costs or margins.
 - The customer's page opens with a random link of 256 bits, stored only as a hash. A link that is wrong, expired, turned off or from another company gets the same answer.
 - After 20 wrong links in 15 minutes, an address has to wait.
@@ -44,12 +48,16 @@ password behind it. The link is written after the `#`, which browsers do not
 send to the server, so it does not appear in access logs. The demo mailbox keeps
 copies of emails with working links. It exists only in the demo.
 
-Wrong links are counted in the memory of each server process. Behind a proxy,
-set `CLIENT_ADDRESS_HEADER`; without it every visitor would share one count.
+Wrong links, wrong passwords and requests are counted in the memory of each
+server process. Behind a proxy, set `CLIENT_ADDRESS_HEADER`; without it every
+visitor would share one count.
 
-There is no real sign-in yet. Outside the demo the Node server therefore refuses
-every company route. `DEMO_MODE=true` lets anyone in without a password, so it
-must never be used where real data is kept.
+Sign-in is email and password only. There is no second factor and no reset by
+email: whoever runs the server changes a password with the setup command.
+
+The app does not do HTTPS by itself: a proxy in front has to. `DEMO_MODE=true`
+lets anyone in without a password, and it cannot be turned on together with
+`DATABASE_URL`.
 
 With a live model, the text of the job and its photos are sent to the provider of
 the model. If the contractor writes a name or a phone number in the notes, it

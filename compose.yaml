@@ -1,0 +1,43 @@
+# The app and its database on one machine. See docs/install.md before using it.
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set it in .env}
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./deploy/postgres-init.sh:/docker-entrypoint-initdb.d/10-ai-quotes.sh:ro
+    healthcheck:
+      # Over TCP: the temporary server that runs the first set-up only listens locally.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "ai_quotes"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://ai_quotes:${APP_DB_PASSWORD}@db:5432/ai_quotes
+      PUBLIC_URL: ${PUBLIC_URL:?set it in .env}
+      CLIENT_ADDRESS_HEADER: ${CLIENT_ADDRESS_HEADER:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_PRICE_INPUT: ${AI_PRICE_INPUT:-}
+      AI_PRICE_OUTPUT: ${AI_PRICE_OUTPUT:-}
+    ports:
+      # Only this machine: a reverse proxy with HTTPS goes in front.
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - files:/data/files
+
+volumes:
+  database:
+  files:

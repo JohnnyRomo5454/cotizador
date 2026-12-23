@@ -2,7 +2,7 @@
 
 AI-assisted quotes for contractors: describe the job by voice or text, add photos, review the draft built from **your own price list**, and send your customer a link to approve it.
 
-**Status: in development.** The whole path works as a demo: dictate the job, review the draft, send it, and the customer accepts it from a link and keeps a PDF. In the demo the link only works in the browser that made it, and no email leaves it.
+**Status: in development.** The whole path works: dictate the job, review the draft, send it, and the customer accepts it from a link and keeps a PDF. There are two ways to run it: a demo that lives entirely inside the visitor's browser, and an install on your own server with PostgreSQL ([guide](docs/install.md)). In the demo the link only works in the browser that made it, and no email leaves it.
 
 | From notes to a draft | What is missing is asked, not guessed | The customer opens the link and accepts |
 |---|---|---|
@@ -38,10 +38,21 @@ Underneath:
 - **Nothing goes out half-priced.** A line without a price, a quantity to confirm, an empty quote or a discount larger than the job blocks sending.
 - **What was accepted can be checked.** Each sent version has a fingerprint (SHA-256) of everything the customer was offered. The acceptance keeps that fingerprint, the chosen items, the total, the name and the time. It is a record, not a certified signature.
 - **A strict quote lifecycle.** Changing a sent quote starts a new version, and an old or expired version cannot be accepted. Sending, accepting or declining twice has the same effect as doing it once.
-- **One backend, two places.** The same API and PostgreSQL rules run inside a browser tab and on a Node server.
+- **One backend, two places.** The same API and PostgreSQL rules run inside a browser tab and on a Node server with PostgreSQL.
+- **A real install has sign-in,** keeps files on disk, sends email through Resend and serves the app with security headers and request limits. Its backup and restore are written down and tested.
 - **Companies are kept apart by the database** with row-level security, not only by application code.
 
 Each of these is covered by automated tests.
+
+## The demo
+
+- A five-step guided tour, from the price list to an accepted quote.
+- **Reset demo** brings the sample data back, in every open tab.
+- It works from a project path such as GitHub Pages gives, and reloading any screen keeps you there.
+- Where the browser does not let the page save anything, it says so and works until the page is closed.
+- A first visit on a simulated slow 4G phone has limits that the tests enforce: 200 kB and 6 seconds for the first screen, 7 MB and 75 seconds until the sample company is ready. The database that runs inside the browser is what makes it that large.
+
+`.github/workflows/pages.yml` publishes it from `main` once GitHub Pages is turned on for the repository, with **GitHub Actions** as the source.
 
 ## About the AI in the demo
 
@@ -55,7 +66,7 @@ Dictation uses the speech recognition of the browser, where there is one. Some b
 
 ## About email in the demo
 
-**The demo sends no email.** What your customers would receive appears in a demo mailbox, under Settings. An adapter for a real mail service is not built yet; without one, you copy the link and share it yourself.
+**The demo sends no email.** What your customers would receive appears in a demo mailbox, under Settings. An install can send through [Resend](https://resend.com); that adapter is tested with sample responses written from the official SDK and has not been run against the live service. Without it, you copy the link and share it yourself.
 
 ## Try it
 
@@ -73,19 +84,22 @@ The first `npm run check` downloads a test browser if the machine does not have 
 |---|---|
 | `npm run dev` | Development server for the web app |
 | `npm run demo` | Builds the web app and opens the production version |
-| `npm start` | API on a Node server; settings in [`.env.example`](.env.example) |
+| `npm start` | The app on a Node server; settings in [`.env.example`](.env.example) |
+| `npm run setup` | Creates the company and the people of an install |
+| `npm run test:postgres` | Tests against a real PostgreSQL, given in `TEST_DATABASE_URL` |
 | `npm test` | Unit and integration tests |
 | `npm run eval` | Shows how the demo assistant does on each evaluation case |
 | `npm run lint` · `npm run typecheck` | Static checks |
 
 The entry screen asks only whether to come in as the owner or as an employee. `/backend-check.html` is a technical page that checks the database inside the browser.
 
-There is no real sign-in yet, so `npm start` only answers `/api/health`. To try the API with an invented company, set `DEMO_MODE=true` in `.env`; the routes are listed in [Architecture](docs/architecture.md#api).
+`npm start` needs a database, a folder for files and the public address; it names whatever is missing. [Installing](docs/install.md) has the steps, with Docker and without. The routes are listed in [Architecture](docs/architecture.md#api).
 
 ## How it is organized
 
 `domain` ← `db`, `ai`, `adapters` ← `api` ← `apps`. The linter fails when an import breaks that rule, or when code meant for the browser imports a Node module.
 
+- [Installing for a business](docs/install.md)
 - [Architecture](docs/architecture.md)
 - [Decisions](docs/decisions.md)
 - [Security](SECURITY.md)

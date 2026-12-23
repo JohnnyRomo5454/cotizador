@@ -45,7 +45,8 @@ Every route is under `/api` and, except for the public ones, needs `Authorizatio
 
 | Route | Owner | Employee |
 |---|---|---|
-| `GET /health` · `POST /session/demo` | public | public |
+| `GET /health` · `GET /session/options` | public | public |
+| `POST /session` (email and password; real install) · `POST /session/demo` (demo) | public | public |
 | `/public/quote/…` (below) | the token of a link | the token of a link |
 | `GET, DELETE /session` | yes | yes |
 | `GET /company` | yes | yes |
@@ -71,11 +72,28 @@ Every route is under `/api` and, except for the public ones, needs `Authorizatio
 | `GET /assistant/usage` | yes | no |
 | `PUT /quotes/:id/draft` · `POST /quotes/:id/duplicate` · `POST /quotes/:id/revise` | yes | without costs or margin |
 
-The logo and photos are sent as raw bytes (JPEG or PNG for the logo, also WebP for photos), recognized by their first bytes. The API removes what the camera wrote in them, such as the place, before storing them. A quote takes up to 20 photos, only while it is a draft, and they are never part of what the customer sees. The app chooses the id of a photo, so sending it twice stores it once. File bytes go through the `FileStorage` port: IndexedDB in the browser; the Node server still keeps them in memory and loses them on restart.
+The logo and photos are sent as raw bytes (JPEG or PNG for the logo, also WebP for photos), recognized by their first bytes. The API removes what the camera wrote in them, such as the place, before storing them. A quote takes up to 20 photos, only while it is a draft, and they are never part of what the customer sees. The app chooses the id of a photo, so sending it twice stores it once. File bytes go through the `FileStorage` port: IndexedDB in the browser, a folder on disk on a server.
 
 An update carries the `revision` it started from. If someone saved in between, the answer is `409` and nothing is written. Lists take `search`, `limit` (up to 100) and `offset`, and return `items` and `total`.
 
 In the browser one tab's worker owns PostgreSQL and the other tabs send it their queries, so all of them share one database.
+
+## Two places
+
+| | Demo | Real install |
+|---|---|---|
+| The API runs in | a shared worker's database and the page | a Node process (`apps/server`) |
+| Database | PGlite, saved to IndexedDB | PostgreSQL |
+| Getting in | owner or employee, one click | email and password |
+| Files | IndexedDB | a folder on disk |
+| Email | a mailbox on screen | Resend, or none |
+| Assistant | fixed rules | Claude, or none |
+
+It is one build of the web app. The server adds a `<meta name="ai-quotes-backend">` tag to the page it serves, and the app then calls the server instead of starting a database of its own.
+
+The server answers only `/api` and the files of the build. It sets a content security policy and the other headers of `apps/server/src/guard.ts`, and limits requests per address. [Installing](install.md) covers Docker, setup and backups.
+
+The demo is published as static files. Its routes live after the `#`, and every file is referred to relatively, so it works under any path. Starting it over moves to a new database name and removes the old one, so a tab that still holds the old one cannot block it.
 
 ## Quote lifecycle
 

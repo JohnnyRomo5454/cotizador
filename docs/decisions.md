@@ -19,7 +19,7 @@
 15. **Every lifecycle event names a version.** A repeat of an event that already happened succeeds without doing anything; an event about an older version is refused.
 16. **TypeScript runs without a build step on Node 22.18+**, which strips types natively. TypeScript stays on 6.0 because typescript-eslint does not support 7 yet.
 17. **Browser tabs share one database** through [PGlite's worker](https://pglite.dev/docs/multi-tab-worker). With one instance per tab, two tabs overwrote each other's data. Errors lose their PostgreSQL code on the way, so repositories never branch on error codes.
-18. **Sessions are random tokens in a header**, stored only as a hash and valid for 12 hours. A cookie is not possible in the demo, because a page cannot set one on a request it answers itself. A real sign-in is still to be built; until then only the demo has a way in.
+18. **Sessions are random tokens in a header**, stored only as a hash and valid for 12 hours. A cookie is not possible in the demo, because a page cannot set one on a request it answers itself.
 19. **Employees prepare quotes; the owner decides prices.** Employees do not receive costs or margins at all, and they cannot change the price list or the settings.
 20. **A quote copies price and cost from the list** when the line is added. Later changes to the list do not reach it. If a line's unit differs from the list, the price is not reused.
 21. **Imports never guess.** `1.234` could be one dollar or a thousand, so the row is reported instead. Cells that start like a formula are refused. An import saves all its rows or none, and a file without a cost column leaves costs as they were.
@@ -46,3 +46,11 @@
 42. **Logos are PNG or JPEG.** They are the two formats that go into a PDF without decoding a picture in the server; the app turns any other into PNG before uploading it. The picture of a sent version is kept, even if the company changes its logo.
 43. **Emails are written down in the same transaction as what they are about,** and delivered later. A failed one is tried again after 10 minutes, up to 5 times. If the process stops right after sending, a customer could get the same email twice; the id of the message lets a mail service notice.
 44. **The demo mailbox keeps what was written; a real install does not,** because the text has a working link.
+45. **Sign-in is email and password, made by whoever installs.** There is no sign-up and no reset by email. Passwords are hashed with PBKDF2-HMAC-SHA256, 600,000 iterations, through Web Crypto, so there is no native dependency and the same code runs in both places. That figure is the one [OWASP recommends](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) [VERIFICAR: seen only in search results, the page could not be opened]. An email address is unique inside a company, so signing in looks in each one.
+46. **Email goes through Resend's HTTP API, without its SDK.** It is one request. The message id is sent as the [idempotency key](https://resend.com/docs/dashboard/emails/idempotency-keys), so trying again after a lost answer does not send it twice while Resend remembers the key. The request and answers were written from the official SDK, `resend` 6.51.0.
+47. **An install keeps files in a folder on its disk.** One machine is what a small business needs; the `FileStorage` port allows object storage later.
+48. **The database user of an install owns its database and is not a superuser,** so row-level security also applies to the app's own connection. Backups are the exception: `pg_dump` has to run as a superuser to read every company.
+49. **One Docker image; PostgreSQL apart.** The app listens only on the machine, behind a proxy that does HTTPS.
+50. **The demo is published only after CI passes on `main`,** without the technical check page.
+51. **Resetting the demo moves to a new database name** and removes the old one afterwards. Erasing in place waits for every tab to let go.
+52. **A demo that cannot open its data says so.** A newer version's data is not touched; the screen offers to start over.
