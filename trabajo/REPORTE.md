@@ -22,11 +22,11 @@ Cuando la demo abra, puedes borrar de los dos README la frase «Si esa página n
 | Criterio | Cómo se comprobó |
 |---|---|
 | `final.md` con veredicto y pendientes | Escrito |
-| `npm run check` en verde, y las colas anteriores siguen funcionando | En curso al escribir esto |
+| `npm run check` en verde, y las colas anteriores siguen funcionando | 909 tests de Vitest y 52 de Playwright, con los de las colas 01 a 06 |
 | Cada promesa del README apunta a un test | `tests/readme.test.ts` |
 | Ningún dato real en el repo | `tests/public-files.test.ts`; el historial se revisó a mano |
 
-También: `npm run test:postgres` contra PostgreSQL 16, en curso al escribir esto.
+También: `npm run test:postgres` contra PostgreSQL 16, 151 tests en verde.
 
 ## Qué falló
 - El test del recorrido de la cola 06 abría el correo de otra cotización y pasaba, aunque la del propio recorrido no se podía enviar. Ahora usa el ejemplo literal y sigue esa misma cotización.
