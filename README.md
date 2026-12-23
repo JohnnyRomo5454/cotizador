@@ -2,11 +2,11 @@
 
 AI-assisted quotes for contractors: describe the job by voice or text, add photos, review the draft built from **your own price list**, and send your customer a link to approve it.
 
-**Status: in development.** The contractor's app works as a demo: quotes, customers, price list and settings. The AI draft, voice input, the customer link and the PDF are planned, not built yet.
+**Status: in development.** The contractor's app works as a demo: quotes, drafts from notes or voice, customers, price list and settings. The customer link and the PDF are planned, not built yet.
 
-| On a phone | What the customer will see |
-|---|---|
-| <img src="docs/images/home-phone.png" width="300" alt="Home screen on a phone with draft, sent and accepted amounts above the list of quotes"> | <img src="docs/images/preview-phone.png" width="300" alt="Preview of a quote with items, quantities, prices and amounts, and no costs"> |
+| From notes to a draft | What is missing is asked, not guessed | What the customer will see |
+|---|---|---|
+| <img src="docs/images/assistant-phone.png" width="260" alt="Notes about a bathroom job on a phone, with the button that prepares a draft"> | <img src="docs/images/draft-phone.png" width="260" alt="Draft lines with their price; the shower tile has no quantity and is marked to confirm"> | <img src="docs/images/preview-phone.png" width="260" alt="Preview of a quote with items, quantities, prices and amounts, and no costs"> |
 
 ![Quote editor on a desktop, with the items on the left and the totals and margin on the right](docs/images/editor-desktop.png)
 
@@ -17,10 +17,12 @@ The companies and people shown are invented.
 In the app:
 
 - **Write a quote on a phone.** Pick a customer, search your price list, change quantities and see the totals at once. Add notes and job photos, then preview what the customer will see, which never includes costs, margin or photos.
+- **Start from notes.** Write or dictate the job, and an assistant proposes items from your price list, with the reason for each one and how an area or length was worked out. It asks about what is missing. You change, confirm or undo everything.
 - **Nothing typed gets lost.** Drafts save themselves and survive a reload. If the same draft was changed in another tab, you choose which version to keep.
 - **Run the business side.** Customers, the price list with CSV import, logo, taxes, deposit, validity and language.
 - **Made for real use.** English and Spanish, light and dark, keyboard use, and checked for WCAG 2.1 A and AA problems with [axe](https://github.com/dequelabs/axe-core). Tested at phone (390 pixels) and desktop (1280 pixels) widths; very long names, 200 lines and seven-figure amounts are tested on the phone.
 - **Photos lose the camera's metadata,** such as where they were taken, before they are stored.
+- **Know what the assistant costs.** The owner sees the latest calls and their cost, and each company has a daily and a monthly limit.
 
 Underneath:
 
@@ -29,12 +31,23 @@ Underneath:
 - **Quotes that stay put.** Each one keeps the prices it was written with, has its own number and history, and can be duplicated or revised.
 - **Owner and employee roles.** Employees prepare quotes without ever receiving costs or margins.
 - **Two people cannot overwrite each other.** The second save is refused instead of silently winning.
-- **Nothing goes out half-priced.** A line without a price, an empty quote or a discount larger than the job blocks sending.
+- **The assistant cannot touch prices.** They are never sent to it, and code ignores any it returns. Prices always come from your list, and totals from code.
+- **Nothing goes out half-priced.** A line without a price, a quantity to confirm, an empty quote or a discount larger than the job blocks sending.
 - **A strict quote lifecycle.** Changing a sent quote starts a new version, and an old or expired version cannot be accepted. Sending, accepting or declining twice has the same effect as doing it once.
 - **One backend, two places.** The same API and PostgreSQL rules run inside a browser tab and on a Node server.
 - **Companies are kept apart by the database** with row-level security, not only by application code.
 
 Each of these is covered by automated tests.
+
+## About the AI in the demo
+
+**The demo does not use a real AI model.** Its assistant follows fixed rules with a short vocabulary in English and Spanish, so that anyone can try the whole flow without an account or a cost. It does not look at photos.
+
+`npm run eval` checks it with 61 written cases; it gets 59 right and guesses no quantity. Its rules were tuned with those same cases, so the number protects against regressions. It does not say how well a real model would do.
+
+A server can use Claude instead, with a key and the settings in [`.env.example`](.env.example). That adapter is tested with sample responses written from the official documentation. It has not been run against the live service.
+
+Dictation uses the speech recognition of the browser, where there is one. Some browsers send the audio to their own service.
 
 ## Try it
 
@@ -54,6 +67,7 @@ The first `npm run check` downloads a test browser if the machine does not have 
 | `npm run demo` | Builds the web app and opens the production version |
 | `npm start` | API on a Node server; settings in [`.env.example`](.env.example) |
 | `npm test` | Unit and integration tests |
+| `npm run eval` | Shows how the demo assistant does on each evaluation case |
 | `npm run lint` · `npm run typecheck` | Static checks |
 
 The entry screen asks only whether to come in as the owner or as an employee. `/backend-check.html` is a technical page that checks the database inside the browser.

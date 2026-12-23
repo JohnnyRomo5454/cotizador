@@ -8,8 +8,8 @@ import type { Locale } from "@ai-quotes/domain";
  * - `["Paint ceiling", "?"]`: that item, with a quantity the contractor must confirm.
  * - `[null, "?"]`: work that is not in the price list. It has no price, so it always needs the contractor.
  *
- * The cases were written before the demo assistant was tuned. The ones it
- * still gets wrong stay here on purpose: see `baseline.json`.
+ * The demo assistant was tuned with these cases, so its result says nothing
+ * about new text. The ones it still gets wrong stay here on purpose: see `baseline.json`.
  */
 export type Expected = readonly [item: string | null, quantity: number | "?"];
 

@@ -60,4 +60,28 @@ await capture("price-list-desktop", DESKTOP, "light", async (page) => {
 });
 await capture("home-dark-desktop", DESKTOP, "dark", asArrived);
 
+/** A sample job in a new quote, as a visitor of the demo sees it. */
+const draftWithAssistant = async (page: Page) => {
+  await page.getByRole("button", { name: "New quote" }).click();
+  await page.getByLabel("What is the job?").fill("Hall bathroom");
+  await page.getByLabel("New customer").check();
+  await page.getByLabel("Customer name").fill("Robin Sample");
+  await page.getByRole("button", { name: "Create quote" }).click();
+  await page.getByRole("button", { name: "Hall bathroom" }).click();
+  await page.getByRole("button", { name: "Prepare a draft" }).click();
+  await page.getByText(/^Added 6 lines/).waitFor();
+};
+await capture("assistant-phone", PHONE, "light", async (page) => {
+  await draftWithAssistant(page);
+  await page.locator("summary").evaluate((panel) => {
+    panel.scrollIntoView();
+  });
+});
+await capture("draft-phone", PHONE, "light", async (page) => {
+  await draftWithAssistant(page);
+  await page.getByRole("group", { name: "Line 4" }).evaluate((line) => {
+    line.scrollIntoView();
+  });
+});
+
 await browser.close();

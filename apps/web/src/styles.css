@@ -806,6 +806,14 @@ button.choice[aria-pressed="true"] {
   font-weight: 600;
 }
 
+.assistant .undo {
+  margin-bottom: 0.75rem;
+}
+
+.assistant .notice button {
+  margin-top: 0.75rem;
+}
+
 .samples .actions {
   margin: 0.375rem 0 0;
 }

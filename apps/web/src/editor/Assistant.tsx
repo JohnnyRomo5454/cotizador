@@ -43,11 +43,11 @@ export function Assistant(props: Props) {
         <h2>{t.assistant.title}</h2>
       </summary>
       <p>{t.assistant.lead}</p>
-      <Notes {...props} isDemo={kind === "demo"} />
       <p className="hint">
         {kind === "demo" ? t.assistant.demo : t.assistant.live(photosRead)}{" "}
         {photosRead === 0 && t.assistant.demoPhotos}
       </p>
+      <Notes {...props} isDemo={kind === "demo"} />
     </details>
   );
 }
@@ -138,6 +138,7 @@ function Notes({ quoteId, onDraft, onUndo, isDemo }: Props & { readonly isDemo: 
       {result !== null && result !== "undone" && result.added > 0 && (
         <button
           type="button"
+          className="undo"
           onClick={() => {
             onUndo();
             setNotes((current) => ({ ...current, questions: [] }));

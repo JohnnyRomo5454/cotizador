@@ -4,7 +4,7 @@ import { ModelError, prepareRequest, proposeDraft, type DraftPhoto } from "../sr
 import { ITEMS, rawLine } from "./support.ts";
 
 /**
- * Recorded shapes, not live calls. They follow the Messages API reference:
+ * Written by hand, not recorded from live calls. They follow the Messages API reference:
  * https://platform.claude.com/docs/en/api/messages/create and
  * https://platform.claude.com/docs/en/api/errors
  */
@@ -39,7 +39,7 @@ function setUp(...replies: (readonly [status: number, body: unknown] | Error)[])
   return { model, prepared, propose, sent };
 }
 
-describe("the live model, with recorded answers", () => {
+describe("the live model, with sample answers", () => {
   it("sends the rules, the list without prices, the photo and the notes as data", async () => {
     const { propose, sent } = setUp([200, answer(JSON.stringify({ lines: [rawLine()], questions: [] }))]);
     await propose();
