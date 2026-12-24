@@ -185,13 +185,13 @@ test("a first visitor who picks Spanish gets the sample prices and jobs in Spani
   await expect(page.getByText("Remodelación del baño")).toBeVisible();
 });
 
-test("a link opens the demo in its language, and a later choice wins", async ({ page }) => {
+test("a link opens the demo in its language, and a later choice wins", async ({ page, context }) => {
   await page.goto("/#es");
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
   await page.getByRole("button", { name: "English" }).click();
-  await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await page.goto("about:blank");
-  await page.goto("/#en");
-  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  // Another tab, because changing the language prepares the sample data again and loads this page by itself.
+  const later = await context.newPage();
+  await later.goto("/");
+  await expect(later.locator("html")).toHaveAttribute("lang", "en");
 });
