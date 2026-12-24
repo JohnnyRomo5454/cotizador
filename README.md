@@ -75,7 +75,7 @@ It is the whole app, with its database, inside the browser. The link of a quote 
 | Usually a day-one task | Importing the real price list, the domain, the email account and the AI account |
 | Needs development | Other trades' units or rules, taxes per line, payments, accounting or CRM connections, other languages or currencies |
 
-The assistant reads the names in *your* list, so a painter and a plumber use the same app with different lists. [Installing for a business](docs/install.md) has the steps.
+The assistant reads the names in *your* list, so a painter and a plumber use the same app with different lists. The [client guide](docs/client-guide.md) goes from the first questions to the first real quote, and [Installing for a business](docs/install.md) has the steps on the server.
 
 ## What the AI would cost
 

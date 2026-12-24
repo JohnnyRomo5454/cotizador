@@ -75,7 +75,7 @@ Es la app completa, con su base de datos, dentro del navegador. El enlace de una
 | Suele ser tarea del primer día | Importar la lista de precios real, el dominio, la cuenta de correo y la cuenta de IA |
 | Necesita desarrollo | Unidades o reglas de otros oficios, impuestos por línea, pagos, conexión con contabilidad o CRM, otros idiomas o monedas |
 
-El asistente lee los nombres de *tu* lista, así que un pintor y un plomero usan la misma app con listas distintas. Los pasos están en [Installing for a business](docs/install.md) (en inglés).
+El asistente lee los nombres de *tu* lista, así que un pintor y un plomero usan la misma app con listas distintas. La [guía de cliente](docs/client-guide.es.md) va de las primeras preguntas a la primera cotización real, y [Installing for a business](docs/install.md) tiene los pasos del servidor (en inglés).
 
 ## Cuánto costaría la IA
 
