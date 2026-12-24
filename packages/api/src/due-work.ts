@@ -4,6 +4,7 @@ import {
   expireQuotes,
   getCompany,
   getQuote,
+  isStillSending,
   listQuestions,
   markMailFailed,
   markMailSent,
@@ -30,31 +31,47 @@ export async function runDueWork(deps: AppDependencies, tenantId: TenantId): Pro
   await deliverMail(deps, tenantId);
 }
 
-/** Sends the emails that are due. One that fails is tried again in a later round. */
-export async function deliverMail(deps: AppDependencies, tenantId: TenantId): Promise<void> {
+/**
+ * Sends the emails that are due. One that fails is tried again in a later round, and does not stop the others.
+ * With `quoteId`, only the ones of that quote: who just sent it does not wait for the rest.
+ */
+export async function deliverMail(deps: AppDependencies, tenantId: TenantId, quoteId: string | null = null): Promise<void> {
   if (deps.mail === null) return;
   const { mailer, isDemo } = deps.mail;
   const inCompany = <T>(work: (tx: TenantTransaction) => Promise<T>) => deps.database.withTenant(tenantId, work);
+  const failed = async (id: string, error: unknown) => {
+    deps.onUnexpectedError(error);
+    await inCompany((tx) => markMailFailed(tx, id, deps.now()));
+  };
 
   for (let count = 0; count < MAX_PER_ROUND; count += 1) {
     const claimed = await inCompany(async (tx) => {
       const { timeZone } = await getCompany(tx);
       const today = calendarDateIn(timeZone, deps.now());
-      const waiting = await claimMail(tx, today, deps.now());
-      if (waiting === null) return null;
-      const mail = await write(deps, tx, tenantId, waiting, today);
-      if (mail === null) await cancelMail(tx, waiting.id, deps.now());
-      return { waiting, mail };
+      const waiting = await claimMail(tx, today, deps.now(), quoteId);
+      return waiting === null ? null : { waiting, today };
     });
     if (claimed === null) return;
-    const { waiting, mail } = claimed;
+    const { waiting, today } = claimed;
+    let mail: OutgoingMail | null;
+    try {
+      // Apart from taking it: if it cannot be written, the attempt still counts.
+      mail = await inCompany(async (tx) => {
+        if (!(await isStillSending(tx, waiting.id))) return null;
+        const written = await write(deps, tx, tenantId, waiting, today);
+        if (written === null) await cancelMail(tx, waiting.id, deps.now());
+        return written;
+      });
+    } catch (error) {
+      await failed(waiting.id, error);
+      continue;
+    }
     if (mail === null) continue;
     try {
       // Outside any transaction: a slow provider must not hold the database.
       await mailer.send(mail);
     } catch (error) {
-      deps.onUnexpectedError(error);
-      await inCompany((tx) => markMailFailed(tx, waiting.id, deps.now()));
+      await failed(waiting.id, error);
       continue;
     }
     await inCompany(async (tx) => {

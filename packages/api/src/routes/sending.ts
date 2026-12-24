@@ -83,7 +83,7 @@ export function sendingRoutes(deps: AppDependencies) {
       await queueSending(tx, sent.quote, wanted);
       return { quote: sent.quote, url: await createLink(deps, tx, tenantId, sent.quote) };
     });
-    if (wanted.email) await deliverMail(deps, tenantId);
+    if (wanted.email) await deliverMail(deps, tenantId, id);
     return c.json({ quote: view(c)(quote), url });
   });
 

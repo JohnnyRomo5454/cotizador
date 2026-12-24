@@ -62,7 +62,11 @@ export function resendMailer({ apiKey, from, fetch, timeoutMs = TIMEOUT_MS }: Re
       });
       const body: unknown = await response.json().catch(() => null);
       if (response.ok && acceptedSchema.safeParse(body).success) return;
-      throw new MailRefusedError(response.status, refusedSchema.safeParse(body).data?.name ?? "unknown");
+      const reason = refusedSchema.safeParse(body).data?.name ?? "unknown";
+      // Each attempt carries a new link, so its text changes. This answer means that an earlier one, whose
+      // reply was lost, already arrived: https://resend.com/docs/dashboard/emails/idempotency-keys
+      if (reason === "invalid_idempotent_request") return;
+      throw new MailRefusedError(response.status, reason);
     },
   };
 }

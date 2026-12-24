@@ -52,7 +52,7 @@ describe("email through Resend", () => {
     expect(from).toBe("Eve eve evil.test Bob <quotes@example.test>");
   });
 
-  it.each(["unverifiedDomain", "rateLimited", "repeatedWithOtherContent"] as const)(
+  it.each(["unverifiedDomain", "rateLimited"] as const)(
     "counts %s as not sent, without repeating what the service wrote",
     async (name) => {
       const answer = fixtures[name];
@@ -64,6 +64,10 @@ describe("email through Resend", () => {
       expect(failure?.message).not.toContain(answer.body.message);
     },
   );
+
+  it("takes as sent the one that an earlier attempt already delivered", async () => {
+    await expect(mailer(fixtures.repeatedWithOtherContent).made.send(MAIL)).resolves.toBeUndefined();
+  });
 
   it("does not take an answer it does not understand as sent", async () => {
     await expect(mailer({ status: 200, body: { ok: true } }).made.send(MAIL)).rejects.toMatchObject({ reason: "unknown" });

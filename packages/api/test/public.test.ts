@@ -1,5 +1,5 @@
 import { memoryFileStorage, type OutgoingMail } from "@ai-quotes/adapters";
-import {
+import { queueMail,
   createSession,
   createTenantDatabase,
   DEMO_TENANT_ID,
@@ -453,6 +453,52 @@ describe("sending", () => {
     now = new Date(START.getTime() + 11 * 60_000);
     await runDueWork(deps, DEMO_TENANT_ID);
     expect(outbox).toHaveLength(1);
+  });
+
+  it("does not let one email that cannot be written hold the others", async () => {
+    mailFails = true;
+    await send({ email: true, customerEmail: "first@example.test" });
+    await send({ email: true, customerEmail: "second@example.test" });
+    mailFails = false;
+    now = new Date(START.getTime() + 11 * 60_000);
+    let isFirst = true;
+    const publicUrl = (token: string) => {
+      if (!isFirst) return deps.publicUrl(token);
+      isFirst = false;
+      throw new Error("This one cannot be written.");
+    };
+    await runDueWork({ ...deps, publicUrl }, DEMO_TENANT_ID);
+    expect(outbox.map((mail) => mail.to)).toEqual(["second@example.test"]);
+    now = new Date(START.getTime() + 22 * 60_000);
+    await runDueWork(deps, DEMO_TENANT_ID);
+    expect(outbox.map((mail) => mail.to)).toEqual(["second@example.test", "first@example.test"]);
+  });
+
+  it("does not bring back an email whose links were turned off while it was going out", async () => {
+    const { id } = await send();
+    const mailId = newId();
+    const inCompany = <T>(work: Parameters<typeof database.withTenant<T>>[1]) => database.withTenant(DEMO_TENANT_ID, work);
+    await inCompany((tx) => queueMail(tx, { id: mailId, quoteId: id, version: 1, kind: "quote", questionId: null, recipient: "ana@example.test", dueOn: "2026-05-10" }, now));
+    // The provider is slow, and the contractor turns the links off meanwhile.
+    const slow = { send: async () => {
+      await call(session, "DELETE", `/quotes/${id}/links`);
+      throw new Error("No answer.");
+    } };
+    await runDueWork({ ...deps, mail: { isDemo: true, mailer: slow } }, DEMO_TENANT_ID);
+    now = new Date(START.getTime() + 11 * 60_000);
+    await runDueWork(deps, DEMO_TENANT_ID);
+    expect(outbox).toEqual([]);
+  });
+
+  it("answers whoever sends without waiting for the emails of other quotes", async () => {
+    mailFails = true;
+    await send({ email: true, customerEmail: "older@example.test" });
+    mailFails = false;
+    now = new Date(START.getTime() + 11 * 60_000);
+    await send({ email: true, customerEmail: "newer@example.test" });
+    expect(outbox.map((mail) => mail.to)).toEqual(["newer@example.test"]);
+    await runDueWork(deps, DEMO_TENANT_ID);
+    expect(outbox).toHaveLength(2);
   });
 
   it("reminds three days before, once, and only if it still makes sense", async () => {

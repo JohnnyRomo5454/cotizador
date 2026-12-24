@@ -46,19 +46,25 @@ export async function queueMail(tx: TenantTransaction, mail: NewMail, now: Date)
 }
 
 /** Takes the next email that is due, so that no one else sends it. `null` when there is none. */
-export async function claimMail(tx: TenantTransaction, today: string, now: Date): Promise<WaitingMail | null> {
+export async function claimMail(
+  tx: TenantTransaction,
+  today: string,
+  now: Date,
+  /** Only the emails of this quote. */
+  quoteId: string | null = null,
+): Promise<WaitingMail | null> {
   const abandoned = new Date(now.getTime() - ABANDONED_MS).toISOString();
   const rows = await tx.query(
     `UPDATE mail SET status = 'sending', attempts = attempts + 1, updated_at = $2
      WHERE id = (
        SELECT id FROM mail
-       WHERE due_on <= $1::date AND (
+       WHERE due_on <= $1::date AND ($4::uuid IS NULL OR quote_id = $4::uuid) AND (
          (status = 'pending' AND (attempts = 0 OR updated_at < $3))
          OR (status = 'sending' AND updated_at < $3)
        )
        ORDER BY due_on, created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
      ) RETURNING ${COLUMNS}`,
-    [today, now.toISOString(), abandoned],
+    [today, now.toISOString(), abandoned, quoteId],
   );
   return parseRows(mailSchema, rows)[0] ?? null;
 }
@@ -78,24 +84,29 @@ export async function markMailSent(
   ]);
 }
 
+/** Whether it still has to go out: the quote may have been withdrawn after it was taken. Waits for whoever is changing it. */
+export async function isStillSending(tx: TenantTransaction, id: string): Promise<boolean> {
+  return (await tx.query("SELECT id FROM mail WHERE id = $1 AND status = 'sending' FOR UPDATE", [id])).length > 0;
+}
+
 /** It no longer makes sense, such as a reminder of a quote that was already answered. */
 export async function cancelMail(tx: TenantTransaction, id: string, now: Date): Promise<void> {
   await tx.query("UPDATE mail SET status = 'cancelled', updated_at = $1 WHERE id = $2", [now.toISOString(), id]);
 }
 
-/** Forgets what was still to be sent about a quote. */
+/** Forgets what was still to be sent about a quote, also what an attempt that was cut left halfway. */
 export async function cancelQuoteMail(tx: TenantTransaction, quoteId: string, now: Date): Promise<void> {
-  await tx.query("UPDATE mail SET status = 'cancelled', updated_at = $1 WHERE quote_id = $2 AND status = 'pending'", [
+  await tx.query("UPDATE mail SET status = 'cancelled', updated_at = $1 WHERE quote_id = $2 AND status IN ('pending', 'sending')", [
     now.toISOString(),
     quoteId,
   ]);
 }
 
-/** Waits ten minutes and tries again, up to five times. */
+/** Waits ten minutes and tries again, up to five times. Not if it was cancelled meanwhile. */
 export async function markMailFailed(tx: TenantTransaction, id: string, now: Date): Promise<void> {
   await tx.query(
     `UPDATE mail SET status = CASE WHEN attempts >= ${String(MAX_ATTEMPTS)} THEN 'failed' ELSE 'pending' END,
-       updated_at = $1 WHERE id = $2`,
+       updated_at = $1 WHERE id = $2 AND status = 'sending'`,
     [now.toISOString(), id],
   );
 }
