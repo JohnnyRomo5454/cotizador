@@ -22,6 +22,10 @@ import { Totals } from "./Totals.tsx";
 
 const SAVE_DELAY_MS = 600;
 const MAX_LINES = 500;
+/** More than these would push the total out of view. */
+const LINES_IN_SHAPE = 8;
+/** From this width on, the totals sit beside the editor. The same as in the styles. */
+const BESIDE = "(min-width: 64rem)";
 const LANGUAGES = [
   ["en", "English"],
   ["es", "Español"],
@@ -166,11 +170,16 @@ function Draft({ data, initial, saved, onReload, onSent }: DraftProps) {
     latestLines.current = form.lines;
   }, [form.lines]);
   const placed = useRef(NOTHING_PLACED);
+  const items = useRef<HTMLElement>(null);
   const acceptDraft = (proposal: ProposedDraft) => {
     const next = placeDraft(latestLines.current, proposal, placed.current, MAX_LINES);
     placed.current = next.placed;
     change({ lines: next.lines });
     const { added } = next.placed;
+    // On a phone the new lines are below the notes. Beside them, on a wide screen, the quote already shows them.
+    if (added.length > 0 && !matchMedia(BESIDE).matches) {
+      setTimeout(() => items.current?.scrollIntoView({ block: "start" }), 0);
+    }
     return {
       added: added.length,
       toReview: added.filter((line) => line.price === "" || line.quantityCheck !== null).length,
@@ -236,6 +245,52 @@ function Draft({ data, initial, saved, onReload, onSent }: DraftProps) {
 
       <div className="editor">
         <div className="editor-main">
+          <Assistant quoteId={quote.id} hasLines={form.lines.length > 0} onDraft={acceptDraft} onUndo={removeDraft} />
+
+          <section className="card items" ref={items}>
+            <h2>{t.editor.items}</h2>
+            {form.lines.length === 0 ? (
+              <p className="hint">{t.editor.noItems}</p>
+            ) : (
+              <ol className="lines">
+                {form.lines.map((line, index) => (
+                  <LineRow
+                    key={line.id}
+                    line={line}
+                    position={index + 1}
+                    totalCents={totalsById.get(line.id) ?? null}
+                    descriptionError={problem(`line.${line.id}.description`)}
+                    quantityError={problem(`line.${line.id}.quantity`)}
+                    priceError={problem(`line.${line.id}.price`)}
+                    focusQuantity={focus?.id === line.id && focus.field === "quantity"}
+                    focusDescription={focus?.id === line.id && focus.field === "description"}
+                    onChange={changeLine}
+                    onRemove={removeLine}
+                  />
+                ))}
+              </ol>
+            )}
+            <AddItem
+              onAdd={addItem}
+              onCustom={() => {
+                addLine(
+                  {
+                    priceItemId: null,
+                    description: "",
+                    unit: "each",
+                    quantity: "1",
+                    price: "",
+                    costCents: null,
+                    reason: null,
+                    quantityCheck: null,
+                    optional: false,
+                  },
+                  "description",
+                );
+              }}
+            />
+          </section>
+
           <section className="card">
             <h2>{t.editor.details}</h2>
             <TextField
@@ -279,52 +334,6 @@ function Draft({ data, initial, saved, onReload, onSent }: DraftProps) {
                 change({ locale: localeSchema.parse(value) });
               }}
               options={LANGUAGES}
-            />
-          </section>
-
-          <Assistant quoteId={quote.id} hasLines={form.lines.length > 0} onDraft={acceptDraft} onUndo={removeDraft} />
-
-          <section className="card">
-            <h2>{t.editor.items}</h2>
-            {form.lines.length === 0 ? (
-              <p className="hint">{t.editor.noItems}</p>
-            ) : (
-              <ol className="lines">
-                {form.lines.map((line, index) => (
-                  <LineRow
-                    key={line.id}
-                    line={line}
-                    position={index + 1}
-                    totalCents={totalsById.get(line.id) ?? null}
-                    descriptionError={problem(`line.${line.id}.description`)}
-                    quantityError={problem(`line.${line.id}.quantity`)}
-                    priceError={problem(`line.${line.id}.price`)}
-                    focusQuantity={focus?.id === line.id && focus.field === "quantity"}
-                    focusDescription={focus?.id === line.id && focus.field === "description"}
-                    onChange={changeLine}
-                    onRemove={removeLine}
-                  />
-                ))}
-              </ol>
-            )}
-            <AddItem
-              onAdd={addItem}
-              onCustom={() => {
-                addLine(
-                  {
-                    priceItemId: null,
-                    description: "",
-                    unit: "each",
-                    quantity: "1",
-                    price: "",
-                    costCents: null,
-                    reason: null,
-                    quantityCheck: null,
-                    optional: false,
-                  },
-                  "description",
-                );
-              }}
             />
           </section>
 
@@ -383,6 +392,20 @@ function Draft({ data, initial, saved, onReload, onSent }: DraftProps) {
 
         <aside className="card summary" aria-label={t.editor.totals}>
           <h2>{t.editor.totals}</h2>
+          {/* The quote taking shape, next to where it is written. The fields say the same to a screen reader. */}
+          {form.lines.length > 0 && (
+            <ul className="taking-shape" aria-hidden="true">
+              {form.lines.slice(0, LINES_IN_SHAPE).map((line) => {
+                const cents = totalsById.get(line.id) ?? null;
+                return (
+                  <li key={line.id} className={cents === null ? "open" : undefined}>
+                    <span>{line.description}</span>
+                    <b className="money">{cents === null ? "" : formatMoney(cents, locale)}</b>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           <Totals live={live} lines={form.lines} taxes={form.taxes} />
           <div className="actions">
             <button

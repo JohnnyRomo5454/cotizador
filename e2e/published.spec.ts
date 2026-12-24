@@ -23,7 +23,7 @@ test.describe("under the path of a GitHub Pages project", () => {
     };
 
     await page.goto(site.url);
-    await reloaded("Quotes built from your own price list");
+    await reloaded("Say the job. The quote writes itself.");
     await page.getByRole("button", { name: "Enter as the owner" }).click();
     await reloaded("Quotes");
     for (const [hash, heading] of [

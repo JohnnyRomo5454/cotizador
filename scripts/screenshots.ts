@@ -22,12 +22,12 @@ async function capture(
   prepare: (page: Page) => Promise<void>,
   enter = "Enter as the owner",
 ): Promise<void> {
-  const context = await browser.newContext({ viewport, colorScheme: scheme, deviceScaleFactor: 2, locale: "en-US" });
+  const context = await browser.newContext({ viewport, colorScheme: scheme, deviceScaleFactor: 2, locale: "en-US", reducedMotion: "reduce" });
   const page = await context.newPage();
   await page.goto(BASE);
   if (enter === IN_SPANISH) await page.getByRole("button", { name: "Español" }).click();
   await page.getByRole("button", { name: enter }).click();
-  await page.getByRole("link", { name: /Basement finishing/ }).waitFor();
+  await page.getByRole("link", { name: /Basement finishing|Terminar el sótano/ }).waitFor();
   await prepare(page);
   // The screen title takes the focus on arrival; a picture does not need its ring.
   await page.evaluate(() => {
@@ -121,13 +121,13 @@ await capture("customer-phone", PHONE, "light", async (page) => {
 /** The same three steps for the README in Spanish. */
 const draftInSpanish = async (page: Page, sample: string, added: RegExp) => {
   await page.getByRole("button", { name: "Nueva cotización" }).click();
-  await page.getByLabel("¿Cuál es el trabajo?").fill(sample);
+  await page.getByLabel("¿Qué trabajo es?").fill(sample);
   await page.getByLabel("Cliente nuevo").check();
   await page.getByLabel("Nombre del cliente").fill("Ana Ejemplo");
   await page.getByRole("button", { name: "Crear cotización" }).click();
   await page.getByLabel("Idioma de la cotización").selectOption({ label: "Español" });
   await page.getByRole("button", { name: sample }).click();
-  await page.getByRole("button", { name: "Preparar un borrador" }).click();
+  await page.getByRole("button", { name: "Preparar borrador" }).click();
   await page.getByText(added).waitFor();
 };
 await capture("assistant-phone-es", PHONE, "light", async (page) => {
@@ -138,19 +138,19 @@ await capture("assistant-phone-es", PHONE, "light", async (page) => {
 }, IN_SPANISH);
 await capture("draft-phone-es", PHONE, "light", async (page) => {
   await draftInSpanish(page, "Oficina pequeña", /^Se agregaron \d+ líneas/);
-  await page.getByText("Por confirmar:").first().evaluate((mark) => {
+  await page.getByText("Falta confirmar:").first().evaluate((mark) => {
     mark.scrollIntoView({ block: "center" });
   });
 }, IN_SPANISH);
 await capture("customer-phone-es", PHONE, "light", async (page) => {
   await draftInSpanish(page, "Sala y pasillo", /^Se agregaron \d+ líneas/);
   await page.getByLabel("Opcional: el cliente decide").last().check();
-  await page.getByTestId("save-status").getByText("Todos los cambios guardados").waitFor();
+  await page.getByTestId("save-status").getByText("Todo guardado").waitFor();
   await page.getByRole("button", { name: "Enviar al cliente" }).click();
   await page.getByRole("button", { name: "Enviar cotización" }).click();
   await page.goto(await page.getByLabel("Enlace", { exact: true }).inputValue());
   await page.getByLabel(/^Agregar /).check();
-  await drawName(page, "Dibujar tu nombre", "Dibuja tu nombre aquí");
+  await drawName(page, "Firmar con el dedo", "Firma aquí");
   await page.getByRole("button", { name: /^Aceptar por/ }).waitFor();
 }, IN_SPANISH);
 

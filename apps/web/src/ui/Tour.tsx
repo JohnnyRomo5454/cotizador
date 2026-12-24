@@ -45,7 +45,14 @@ export function Tour({ step, onStep, onClose }: Props) {
   return (
     <section className="card tour" aria-label={t.tour.label}>
       <div aria-live="polite">
-        <p className="hint">{t.tour.step(step + 1)}</p>
+        <p className="tour-step">
+          {t.tour.step(step + 1)}
+          <span className="tour-bar" aria-hidden="true">
+            {Array.from({ length: TOUR_STEPS }, (_, index) => (
+              <i key={index} className={index <= step ? "on" : ""} />
+            ))}
+          </span>
+        </p>
         <h2>{texts?.title}</h2>
         <p>{texts?.text}</p>
       </div>

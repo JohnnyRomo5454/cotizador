@@ -34,7 +34,7 @@ export function Quote({ id }: { id: string }) {
   };
   return (
     <>
-      <p>
+      <p className="back">
         <a href="#/">← {t.editor.back}</a>
       </p>
       <Loaded resource={data}>

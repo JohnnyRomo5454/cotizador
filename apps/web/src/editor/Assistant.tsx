@@ -43,11 +43,11 @@ export function Assistant(props: Props) {
         <h2>{t.assistant.title}</h2>
       </summary>
       <p>{t.assistant.lead}</p>
-      <p className="hint">
+      <Notes {...props} isDemo={kind === "demo"} />
+      <p className="hint assistant-about">
         {kind === "demo" ? t.assistant.demo : t.assistant.live(photosRead)}{" "}
         {photosRead === 0 && t.assistant.demoPhotos}
       </p>
-      <Notes {...props} isDemo={kind === "demo"} />
     </details>
   );
 }
@@ -94,6 +94,24 @@ function Notes({ quoteId, onDraft, onUndo, isDemo }: Props & { readonly isDemo: 
 
   return (
     <>
+      {isDemo && (
+        <fieldset className="samples" disabled={busy}>
+          <legend>{t.assistant.samples}</legend>
+          <div className="actions">
+            {SAMPLE_JOBS.filter((sample) => sample.locale === locale).map((sample) => (
+              <button
+                key={sample.id}
+                type="button"
+                onClick={() => {
+                  write(sample.job);
+                }}
+              >
+                {sample.title}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <Field label={t.assistant.jobLabel} hint={t.assistant.jobHint}>
         {(ids) => (
           <textarea
@@ -165,27 +183,6 @@ function Notes({ quoteId, onDraft, onUndo, isDemo }: Props & { readonly isDemo: 
             {t.assistant.settled}
           </button>
         </div>
-      )}
-      {isDemo && (
-        <fieldset className="samples" disabled={busy}>
-          <legend>{t.assistant.samples}</legend>
-          <div className="actions">
-            {[...SAMPLE_JOBS]
-              .sort((a, b) => Number(b.locale === locale) - Number(a.locale === locale))
-              .map((sample) => (
-                <button
-                  key={sample.id}
-                  type="button"
-                  lang={sample.locale}
-                  onClick={() => {
-                    write(sample.job);
-                  }}
-                >
-                  {sample.title}
-                </button>
-              ))}
-          </div>
-        </fieldset>
       )}
     </>
   );

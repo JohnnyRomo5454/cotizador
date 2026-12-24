@@ -44,15 +44,18 @@ export function Quotes() {
       <Loaded resource={summary}>
         {({ byStatus }) => (
           <dl className="stats">
-            {[
-              [t.home.drafts, byStatus.draft.count, byStatus.draft.totalCents],
-              [t.home.waiting, byStatus.sent.count + byStatus.viewed.count, byStatus.sent.totalCents + byStatus.viewed.totalCents],
-              [t.home.accepted, byStatus.accepted.count, byStatus.accepted.totalCents],
-            ].map(([label, count, cents]) => (
-              <div className="card stat" key={String(label)}>
-                <dt>{label}</dt>
-                <dd className="money">{formatMoney(Number(cents), locale)}</dd>
-                <dd className="hint">{t.home.quoteCount(Number(count))}</dd>
+            {(
+              [
+                ["drafts", byStatus.draft.count, byStatus.draft.totalCents],
+                ["waiting", byStatus.sent.count + byStatus.viewed.count, byStatus.sent.totalCents + byStatus.viewed.totalCents],
+                ["accepted", byStatus.accepted.count, byStatus.accepted.totalCents],
+              ] as const
+            ).map(([name, count, cents]) => (
+              // As wide as its share of the money
+              <div className={`stat ${name}`} key={name} style={{ flexGrow: Math.max(1, cents) }}>
+                <dt>{t.home[name]}</dt>
+                <dd className="money">{formatMoney(cents, locale)}</dd>
+                <dd className="hint">{t.home.quoteCount(count)}</dd>
               </div>
             ))}
           </dl>
@@ -106,6 +109,9 @@ export function Quotes() {
   );
 }
 
+/** How far each quote got: written, sent, opened, accepted. */
+const REACHED: Record<QuoteStatus, number> = { draft: 1, sent: 2, viewed: 3, accepted: 4, declined: 3, expired: 3 };
+
 function QuoteRow({ quote, today }: { quote: QuoteListItem; today: string | undefined }) {
   const { t, locale } = useApp();
   const open = quote.status === "sent" || quote.status === "viewed";
@@ -119,6 +125,11 @@ function QuoteRow({ quote, today }: { quote: QuoteListItem; today: string | unde
             #{quote.number} · {quote.customerName}
             {open && !past && quote.validUntil !== null && ` · ${t.home.validUntil(formatCalendarDate(quote.validUntil, locale))}`}
           </span>
+        </span>
+        <span className={`track ${past ? "expired" : quote.status}`} aria-hidden="true">
+          {[1, 2, 3, 4].map((stop) => (
+            <i key={stop} className={stop <= REACHED[quote.status] ? "on" : ""} />
+          ))}
         </span>
         <span className="row-end">
           <span className="money">{formatMoney(quote.totalCents, locale)}</span>

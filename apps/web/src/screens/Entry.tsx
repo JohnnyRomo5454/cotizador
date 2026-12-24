@@ -4,6 +4,7 @@ import { errorText, type Dictionary } from "../i18n/index.ts";
 import { TextContext } from "../context.ts";
 import { TextField } from "../ui/components.tsx";
 import { useAction } from "../ui/hooks.ts";
+import { Show } from "../ui/Show.tsx";
 
 interface Props {
   readonly t: Dictionary;
@@ -43,12 +44,13 @@ export function Entry({ t, locale, setLocale, demo, forgets, enter, signIn }: Pr
   );
   return (
     <TextContext value={{ t, locale }}>
-      <main className="entry">
+      <main className={demo ? "entry with-show" : "entry"}>
         <p className="brand">{t.appName}</p>
         <h1>{demo ? t.entry.title : t.entry.signInTitle}</h1>
         {demo && (
           <>
             <p className="lead">{t.entry.lead}</p>
+            <Show t={t} locale={locale} />
             {option("owner", t.entry.owner, t.entry.ownerHint, true, () => enter("owner", false))}
             {option("employee", t.entry.employee, t.entry.employeeHint, false, () => enter("employee", false))}
             {option("tour", t.entry.tour, t.entry.tourHint, false, () => enter("owner", true))}
@@ -67,11 +69,11 @@ export function Entry({ t, locale, setLocale, demo, forgets, enter, signIn }: Pr
             {errorText(t, error)}
           </p>
         )}
-        {demo && <p className="notice">{t.entry.demo}</p>}
+        {demo && <p className="hint entry-note">{t.entry.demo}</p>}
         {forgets && <p className="notice warn">{t.demo.forgets}</p>}
         <button
           type="button"
-          className="quiet"
+          className="quiet entry-language"
           lang={locale === "en" ? "es" : "en"}
           onClick={() => {
             setLocale(locale === "en" ? "es" : "en");
