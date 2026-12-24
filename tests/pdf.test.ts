@@ -207,6 +207,24 @@ describe("a logo in the PDF", () => {
     expect(new Set(picture?.bytes)).toEqual(new Set([200]));
   });
 
+  it("prepares an enormous one without stopping everything else, and only once", async () => {
+    const [width, height] = [3_000, 3_000];
+    const data = Buffer.alloc((1 + width * 4) * height, 4);
+    const file = png(width, height, 8, 6, data);
+    let longest = 0;
+    let last = performance.now();
+    const pulse = setInterval(() => {
+      longest = Math.max(longest, performance.now() - last);
+      last = performance.now();
+    }, 5);
+    const [first, second] = await Promise.all([readPicture(file, "image/png"), readPicture(file.slice(), "image/png")]);
+    clearInterval(pulse);
+    expect(first).toMatchObject({ width: 120, height: 120 });
+    expect(second).toBe(first);
+    // It takes far longer than this in one piece.
+    expect(longest).toBeLessThan(1_000);
+  });
+
   it("does without one that is damaged, dishonest or of another kind", async () => {
     const good = png(2, 1, 8, 0, Uint8Array.of(0, 1, 2));
     const damaged = [

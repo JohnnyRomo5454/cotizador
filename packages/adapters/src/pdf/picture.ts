@@ -13,8 +13,37 @@ const MAX_HEIGHT = 120;
 /** A few bytes can claim to be an enormous picture. */
 const MAX_PIXELS = 16_000_000;
 
+/** The same logo is printed in every quote of a company, and preparing a big one takes seconds. */
+const MAX_REMEMBERED = 50;
+const remembered = new Map<string, Promise<PdfPicture | null>>();
+
 /** Returns `null` for a picture that cannot be printed; the document goes without it. */
 export async function readPicture(bytes: Uint8Array, type: string): Promise<PdfPicture | null> {
+  const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
+  const key = `${type}:${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+  const known = remembered.get(key);
+  const picture = known ?? preparePicture(bytes, type);
+  // Taken out and put back, so the ones that are used stay and the oldest goes.
+  remembered.delete(key);
+  remembered.set(key, picture);
+  const [oldest] = remembered.keys();
+  if (remembered.size > MAX_REMEMBERED && oldest !== undefined) remembered.delete(oldest);
+  picture.catch(() => remembered.delete(key));
+  return picture;
+}
+
+/** Work of seconds is done in short pieces, so the server keeps answering everybody else. */
+const PIECE_MS = 15;
+function inPieces(): () => Promise<void> {
+  let since = performance.now();
+  return async () => {
+    if (performance.now() - since < PIECE_MS) return;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    since = performance.now();
+  };
+}
+
+async function preparePicture(bytes: Uint8Array, type: string): Promise<PdfPicture | null> {
   if (type === "image/jpeg") return readJpeg(bytes);
   if (type === "image/png") {
     const pixels = await readPng(bytes);
@@ -99,16 +128,24 @@ async function readPng(file: Uint8Array): Promise<Pixels | null> {
 
   const rgb = new Uint8Array(width * height * 3).fill(255);
   const step = Math.max(1, bits / 8);
+  const rest = inPieces();
+  const isPlain = depth === 8 && (color === 6 || (color === 2 && transparency.length === 0));
   let position = 0;
   for (const [index, [x, y, dx, dy]] of passes.entries()) {
     const { columns = 0, rows = 0 } = sizes[index] ?? {};
     if (columns === 0) continue;
     let previous = new Uint8Array(rowSize(columns));
     for (let row = 0; row < rows; row += 1) {
+      await rest();
       const filter = data[position] ?? 0;
       const current = data.slice(position + 1, position + 1 + previous.length);
       position += 1 + previous.length;
       if (!undoFilter(filter, current, previous, step)) return null;
+      if (isPlain) {
+        paintPlain(rgb, ((y + row * dy) * width + x) * 3, dx * 3, current, columns, channels);
+        previous = current;
+        continue;
+      }
       for (let column = 0; column < columns; column += 1) {
         const sample = (channel: number) => readSample(current, (column * channels + channel) * depth, depth);
         const target = ((y + row * dy) * width + x + column * dx) * 3;
@@ -201,12 +238,23 @@ function paint(rgb: Uint8Array, target: number, [red, green, blue, alpha]: Color
   }
 }
 
+/** The same as `paint`, for a whole row of the usual kind of file: 8 bits of red, green and blue, with or without alpha. */
+function paintPlain(rgb: Uint8Array, start: number, gap: number, row: Uint8Array, columns: number, channels: number): void {
+  for (let column = 0, from = 0, to = start; column < columns; column += 1, from += channels, to += gap) {
+    const alpha = channels === 4 ? (row[from + 3] ?? 0) : 255;
+    const white = 255 * (255 - alpha);
+    for (let part = 0; part < 3; part += 1) rgb[to + part] = Math.round(((row[from + part] ?? 0) * alpha + white) / 255);
+  }
+}
+
 /** Each pixel becomes the average of the ones it replaces. */
-function shrink({ width, height, rgb }: Pixels): PdfPicture {
+async function shrink({ width, height, rgb }: Pixels): Promise<PdfPicture> {
+  const rest = inPieces();
   const factor = Math.max(1, Math.ceil(Math.max(width / MAX_WIDTH, height / MAX_HEIGHT)));
   const [columns, rows] = [Math.ceil(width / factor), Math.ceil(height / factor)];
   const bytes = new Uint8Array(columns * rows * 3);
   for (let row = 0; row < rows; row += 1) {
+    await rest();
     for (let column = 0; column < columns; column += 1) {
       const [right, bottom] = [Math.min(width, (column + 1) * factor), Math.min(height, (row + 1) * factor)];
       const count = (right - column * factor) * (bottom - row * factor);
