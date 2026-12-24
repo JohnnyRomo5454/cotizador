@@ -28,7 +28,7 @@ apps/
   web/       The app and the public quote page
   server/    Node entry point for a real install
 evals/       Cases that measure the drafts, and their baseline
-docs/  trabajo/
+docs/
 ```
 
 Dependency rule: `domain` ← `db`, `ai`, `adapters` ← `api` ← `apps`. The linter enforces it.

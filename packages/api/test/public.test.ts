@@ -554,7 +554,7 @@ it("had no unexpected failures", () => {
   expect(unexpected).toEqual([]);
 });
 
-describe("edges found when queue 05 was reviewed", () => {
+describe("edges of the public link", () => {
   const ask = (token: string, id: string, text: string) => call(token, "POST", "/public/quote/questions", { id, text });
 
   it("another company cannot touch links, answers or files", async () => {

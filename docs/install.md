@@ -115,6 +115,6 @@ The settings go in `.env`; [`.env.example`](../.env.example) describes each one.
 
 The user in `DATABASE_URL` must own its database and must **not** be a superuser, because superusers skip row-level security. It needs `CREATEROLE` the first time, to create the role requests run as. [`deploy/postgres-init.sh`](../deploy/postgres-init.sh) shows the statements.
 
-## What has not been tried
+## Before you go live
 
-The email and assistant adapters are tested with sample responses written from the official SDKs and documentation. Neither has been run against the live service from this project: send yourself a test quote before relying on it.
+The email and assistant adapters are tested with sample responses written from the official SDKs and documentation. Connect your accounts, then prepare a draft and send yourself a test quote before relying on them.

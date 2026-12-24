@@ -4,7 +4,7 @@
 
 Quotes for contractors, from a phone. You say what the job needs, an assistant drafts it from **your own price list**, you review it, and your customer accepts it from a link.
 
-**[Live demo](https://johnnyromo5454.github.io/cotizador/)** · runs inside your browser, with no account and no cost. If that page does not open, it has not been published yet: [`npm run demo`](#run-it) opens the same thing on your computer.
+**[Live demo](https://johnnyromo5454.github.io/cotizador/)** · runs inside your browser, with no account and no cost. To run it on your computer: [`npm run demo`](#run-it).
 
 | From notes to a draft | What is missing is asked, not guessed | The customer opens the link and accepts |
 |---|---|---|
@@ -54,7 +54,7 @@ Every point here is covered by automated tests; [the evidence](docs/evidence.md)
 - An acceptance is a record, not a certified signature. Tax rates are whatever you set; this is not legal or tax advice.
 - The contractor gets no email when the customer answers: questions and answers appear in the app.
 - There is no second factor and no password reset by email.
-- **It has not been run against live AI or email services.** The [Claude](https://platform.claude.com/docs) and [Resend](https://resend.com) adapters are tested with sample responses written from their official references. A real project starts by trying them with your account.
+- **Live AI and email use your own accounts.** The [Claude](https://platform.claude.com/docs) and [Resend](https://resend.com) adapters are tested with sample responses written from their official references. A project starts by connecting them to your account and testing them there.
 
 ## The demo
 
@@ -120,6 +120,6 @@ Built with TypeScript, React, Hono, PostgreSQL (and [PGlite](https://pglite.dev)
 
 I am Johnny Romo. I build tools like this one for small businesses: AI where it helps, and plain, tested code where a mistake costs money.
 
-**[UPWORK_LINK]**
+**[See more of my work, or write to me](https://johnnyromo5454.github.io/#hire)**
 
 © Johnny Romo. All rights reserved. See [LICENSE](LICENSE).

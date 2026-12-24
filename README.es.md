@@ -4,7 +4,7 @@
 
 Cotizaciones para contratistas, desde el teléfono. Dices qué necesita el trabajo, un asistente arma el borrador con **tu propia lista de precios**, tú lo revisas y tu cliente lo acepta desde un enlace.
 
-**[Demo en vivo](https://johnnyromo5454.github.io/cotizador/)** · funciona dentro de tu navegador, sin cuenta y sin costo. Si esa página no abre, todavía no se ha publicado: [`npm run demo`](#cómo-usarlo) abre lo mismo en tu computadora.
+**[Demo en vivo](https://johnnyromo5454.github.io/cotizador/)** · funciona dentro de tu navegador, sin cuenta y sin costo. Para abrirla en tu computadora: [`npm run demo`](#cómo-usarlo).
 
 | De las notas al borrador | Lo que falta se pregunta, no se adivina | El cliente abre el enlace y acepta |
 |---|---|---|
@@ -54,7 +54,7 @@ Cada punto está cubierto por pruebas automáticas; [las evidencias](docs/eviden
 - Una aceptación es un registro, no una firma certificada. Los impuestos son los que tú configures; esto no es asesoría legal ni fiscal.
 - Al contratista no le llega un correo cuando el cliente contesta: las preguntas y respuestas aparecen en la app.
 - No tiene segundo factor ni recuperación de contraseña por correo.
-- **No se ha probado contra los servicios reales de IA ni de correo.** Los adaptadores de [Claude](https://platform.claude.com/docs) y [Resend](https://resend.com) se prueban con respuestas de ejemplo escritas a partir de sus referencias oficiales. Un proyecto real empieza por probarlos con tu cuenta.
+- **La IA y el correo reales usan tus propias cuentas.** Los adaptadores de [Claude](https://platform.claude.com/docs) y [Resend](https://resend.com) se prueban con respuestas de ejemplo escritas a partir de sus referencias oficiales. Un proyecto empieza por conectarlos a tu cuenta y probarlos ahí.
 
 ## La demo
 
@@ -110,6 +110,6 @@ La primera vez, `npm run check` descarga un navegador de pruebas si la máquina 
 
 Soy Johnny Romo. Hago herramientas como esta para negocios pequeños: IA donde ayuda, y código sencillo y probado donde un error cuesta dinero.
 
-**[UPWORK_LINK]**
+**[Mira más de mi trabajo o escríbeme](https://johnnyromo5454.github.io/#hire)**
 
 © Johnny Romo. Todos los derechos reservados. Ver [LICENSE](LICENSE).

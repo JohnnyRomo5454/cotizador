@@ -61,14 +61,20 @@ describe("the promises of the README", () => {
   });
 });
 
-it("the job of the video script leaves only the doors to confirm", async () => {
-  const [, job = ""] = /type "([^"]+)"/u.exec(read("docs/portfolio.md")) ?? [];
+it("a job that does not say how many doors leaves only the doors to confirm", async () => {
+  const job = "Paint a 12x15 bedroom with 8 foot walls. Install baseboard. Paint the doors.";
   const { proposal } = await proposeDraft(demoModel, prepareRequest({ locale: "en", job, items: EVAL_ITEMS, photos: [] }), new AbortController().signal);
   expect(proposal.lines).toMatchObject([
     { description: "Paint walls, two coats", quantityCheck: null },
     { description: "Install baseboard", quantityCheck: null },
     { description: "Paint interior door", quantityCheck: "missing" },
   ]);
+});
+
+it("have no working notes or unfilled placeholders", () => {
+  for (const path of ["README.md", "README.es.md", "SECURITY.md", "docs/architecture.md", "docs/decisions.md", "docs/evidence.md", "docs/install.md", "docs/origin.md"]) {
+    expect(read(path), path).not.toMatch(/VERIFICAR|\[[A-Z]+_LINK\]|TODO:|trabajo\//u);
+  }
 });
 
 describe("the cost of the AI in the README", () => {
