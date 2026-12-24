@@ -8,6 +8,7 @@ import { AppContext, TextContext, useApp } from "./context.ts";
 import { isDemoUntouched, markDemoUsed, resetDemo } from "./demo-storage.ts";
 import { dictionaries } from "./i18n/index.ts";
 import { applyPreferences, initialLocale, initialTheme, readStored, writeStored } from "./preferences.ts";
+import { askForSample } from "./sample-run.ts";
 import { navigate, useRoute, type Route } from "./router.ts";
 import { Customers } from "./screens/Customers.tsx";
 import { Entry } from "./screens/Entry.tsx";
@@ -19,7 +20,7 @@ import { Quote } from "./screens/Quote.tsx";
 import { Quotes } from "./screens/Quotes.tsx";
 import { Settings } from "./screens/Settings.tsx";
 import { DemoBar } from "./ui/DemoBar.tsx";
-import { Tour } from "./ui/Tour.tsx";
+import { draftPath, Tour } from "./ui/Tour.tsx";
 
 const SESSION_KEY = "ai-quotes.session";
 const sessionSchema = z.object({ token: z.string(), role: roleSchema });
@@ -144,10 +145,15 @@ export function App() {
         }}
         demo={backend?.demo ?? local}
         forgets={backend?.forgets ?? false}
-        enter={async (role, withTour) => {
+        enter={async (role, first) => {
           await enterWith((fresh) => fresh.signIn(role));
-          setTour(withTour ? 0 : null);
-          navigate("/");
+          setTour(first === "tour" ? 0 : null);
+          if (first !== "draft") {
+            navigate("/");
+            return;
+          }
+          askForSample();
+          navigate(await draftPath(client((await start()).send)));
         }}
         signIn={
           backend?.password === true

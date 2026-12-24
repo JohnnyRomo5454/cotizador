@@ -28,7 +28,7 @@ test.describe("on a phone", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Take the 5-step tour" }).click();
     await expect(heading(page, "Quotes")).toBeVisible();
-    await expect(bar(page)).toContainText("Demo: invented data.");
+    await expect(bar(page)).toContainText("Invented data.");
     const step = async (number: number, title: string) => {
       await expect(tour(page)).toContainText(`Step ${String(number)} of 5`);
       await expect(tour(page).getByRole("heading", { name: title })).toBeVisible();
@@ -194,4 +194,36 @@ test("a link opens the demo in its language, and a later choice wins", async ({ 
   const later = await context.newPage();
   await later.goto("/");
   await expect(later.locator("html")).toHaveAttribute("lang", "en");
+});
+
+test("the first button writes a job and makes its quote, and only once", async ({ page, baseURL }) => {
+  const problems = watch(page, baseURL);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Make a quote" }).click();
+  const job = page.getByRole("textbox", { name: /What does the job need/ });
+  await expect(job).toHaveValue(/\.$/);
+  await expect(page.getByText(/^Added \d+ lines/)).toBeVisible();
+  await expect(page.getByRole("group", { name: "Line 1", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: /All quotes/ }).click();
+  await page.getByRole("button", { name: "New quote" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("whoever starts to write stops the sample", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Make a quote" }).click();
+  const job = page.getByRole("textbox", { name: /What does the job need/ });
+  await expect(job).toHaveValue(/^.{5,}/);
+  await job.fill("Paint a door");
+  await page.waitForTimeout(3500);
+  await expect(job).toHaveValue("Paint a door");
+  await expect(page.getByText(/^Added \d+ line/)).toHaveCount(0);
+});
+
+test("the other demos keep the language, and the contact details stay hidden", async ({ page }) => {
+  await page.goto("/?work#es");
+  const others = page.getByRole("region", { name: "Prueba otra demo" });
+  await expect(others.getByRole("link", { name: "Agentes de IA" })).toHaveAttribute("href", "https://johnnyromo5454.github.io/agents/?work#es");
+  await expect(page.getByRole("link", { name: "Demo de Johnny Romo" })).toHaveAttribute("href", "https://johnnyromo5454.github.io/?work");
 });

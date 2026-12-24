@@ -2,9 +2,13 @@ import type { Locale, Role } from "@ai-quotes/domain";
 import { useEffect, useState } from "react";
 import { errorText, type Dictionary } from "../i18n/index.ts";
 import { TextContext } from "../context.ts";
+import { Author, OtherDemos } from "../ui/Author.tsx";
 import { TextField } from "../ui/components.tsx";
 import { useAction } from "../ui/hooks.ts";
 import { Show } from "../ui/Show.tsx";
+
+/** What the first screen opens: the list, the guided tour, or a job already written. */
+export type Start = "list" | "tour" | "draft";
 
 interface Props {
   readonly t: Dictionary;
@@ -14,7 +18,7 @@ interface Props {
   readonly demo: boolean;
   /** The demo of this browser cannot save anything. */
   readonly forgets: boolean;
-  readonly enter: (role: Role, tour: boolean) => Promise<void>;
+  readonly enter: (role: Role, start: Start) => Promise<void>;
   /** `null` where accounts with a password do not exist. */
   readonly signIn: ((email: string, password: string) => Promise<void>) | null;
 }
@@ -45,15 +49,36 @@ export function Entry({ t, locale, setLocale, demo, forgets, enter, signIn }: Pr
   return (
     <TextContext value={{ t, locale }}>
       <main className={demo ? "entry with-show" : "entry"}>
-        <p className="brand">{t.appName}</p>
+        <div className="entry-top">
+          <p className="brand">{t.appName}</p>
+          {demo && <Author t={t} />}
+        </div>
         <h1>{demo ? t.entry.title : t.entry.signInTitle}</h1>
         {demo && (
           <>
             <p className="lead">{t.entry.lead}</p>
             <Show t={t} locale={locale} />
-            {option("owner", t.entry.owner, t.entry.ownerHint, true, () => enter("owner", false))}
-            {option("employee", t.entry.employee, t.entry.employeeHint, false, () => enter("employee", false))}
-            {option("tour", t.entry.tour, t.entry.tourHint, false, () => enter("owner", true))}
+            {option("draft", t.entry.draft, t.entry.draftHint, true, () => enter("owner", "draft"))}
+            {option("tour", t.entry.tour, t.entry.tourHint, false, () => enter("owner", "tour"))}
+            <div className="entry-roles">
+              {(["owner", "employee"] as const).map((role) => (
+                <button
+                  key={role}
+                  type="button"
+                  className="quiet"
+                  disabled={busy}
+                  aria-describedby="hint-role"
+                  onClick={() => {
+                    run(() => enter(role, "list"));
+                  }}
+                >
+                  {t.entry[role]}
+                </button>
+              ))}
+              <p className="hint" id="hint-role">
+                {t.entry.roleHint}
+              </p>
+            </div>
           </>
         )}
         {signIn !== null && <SignIn t={t} busy={busy} onSubmit={(email, password) => {
@@ -81,6 +106,7 @@ export function Entry({ t, locale, setLocale, demo, forgets, enter, signIn }: Pr
         >
           {locale === "en" ? "Español" : "English"}
         </button>
+        {demo && <OtherDemos t={t} locale={locale} />}
       </main>
     </TextContext>
   );

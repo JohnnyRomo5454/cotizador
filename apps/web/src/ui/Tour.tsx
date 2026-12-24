@@ -8,7 +8,7 @@ export const TOUR_STEPS = 5;
 const DRAFTS_LOOKED_AT = 20;
 
 /** An empty draft to try the assistant on, or any draft, or the list to create one. */
-async function draftPath(api: Api): Promise<string> {
+export async function draftPath(api: Api): Promise<string> {
   const { items } = await api.quotes({ status: "draft", limit: DRAFTS_LOOKED_AT });
   const draft = items.find((quote) => quote.totalCents === 0) ?? items[0];
   return draft === undefined ? "/" : `/quotes/${draft.id}`;

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useApp } from "../context.ts";
 import { resetDemo } from "../demo-storage.ts";
+import { Author } from "./Author.tsx";
 import { Dialog } from "./components.tsx";
 
 /** Says on every screen that this is a demo, and offers the tour and a fresh start. */
@@ -9,6 +10,7 @@ export function DemoBar({ forgets, onTour }: { forgets: boolean; onTour: (() => 
   const [asking, setAsking] = useState(false);
   return (
     <aside className="demo-bar" aria-label={t.demo.label}>
+      <Author t={t} />
       <p>{t.demo.bar}</p>
       {onTour !== null && (
         <button type="button" className="quiet" onClick={onTour}>

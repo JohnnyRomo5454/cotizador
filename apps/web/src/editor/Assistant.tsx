@@ -5,6 +5,7 @@ import { z } from "zod";
 import { codeOf } from "../api.ts";
 import { useApp } from "../context.ts";
 import { readStored, writeStored } from "../preferences.ts";
+import { takeSample } from "../sample-run.ts";
 import { ErrorNote, Field } from "../ui/components.tsx";
 import { useAction, useResource } from "../ui/hooks.ts";
 import { findRecognizer, startDictation, withDictation, type Dictation, type DictationProblem } from "./dictation.ts";
@@ -13,6 +14,9 @@ const notesSchema = z.object({ job: z.string(), questions: z.array(z.string()) }
 const notesKey = (userId: string, quoteId: string) => `ai-quotes.notes.${userId}.${quoteId}`;
 const SPEECH_LANGUAGE = { en: "en-US", es: "es-US" } as const;
 /** The answer may still be on its way, so trying again asks for the same one. */
+const TYPING_MS = 18;
+/** Time to read the job before it becomes a quote. */
+const READING_MS = 900;
 const MAY_STILL_ARRIVE = new Set(["unknown", "ai_in_progress"]);
 
 interface Props {
@@ -52,7 +56,7 @@ export function Assistant(props: Props) {
   );
 }
 
-function Notes({ quoteId, onDraft, onUndo, isDemo }: Props & { readonly isDemo: boolean }) {
+function Notes({ quoteId, hasLines, onDraft, onUndo, isDemo }: Props & { readonly isDemo: boolean }) {
   const { api, t, locale, user } = useApp();
   const storageKey = notesKey(user.id, quoteId);
   const [notes, setNotes] = useState(() => readStored(storageKey, notesSchema) ?? { job: "", questions: [] });
@@ -66,12 +70,14 @@ function Notes({ quoteId, onDraft, onUndo, isDemo }: Props & { readonly isDemo: 
     setNotes((current) => ({ ...current, job }));
   });
 
+  const typing = useRef<readonly ReturnType<typeof setTimeout>[]>([]);
   const write = (job: string) => {
     cancel();
+    typing.current.forEach(clearTimeout);
     setNotes((current) => ({ ...current, job }));
   };
-  const propose = () => {
-    const job = notes.job.trim();
+  const propose = (written: string) => {
+    const job = written.trim();
     if (job === "") return;
     cancel();
     run(async () => {
@@ -91,6 +97,37 @@ function Notes({ quoteId, onDraft, onUndo, isDemo }: Props & { readonly isDemo: 
       }
     });
   };
+
+  /** Whoever asked for a sample sees it being written, and then the quote it makes. */
+  const [sample] = useState(() =>
+    isDemo && !hasLines && notes.job === "" && takeSample() ? SAMPLE_JOBS.find((job) => job.locale === locale)?.job : undefined,
+  );
+  const play = useRef(propose);
+  useEffect(() => {
+    play.current = propose;
+  });
+  useEffect(() => {
+    if (sample === undefined) return;
+    const isCalm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const show = (length: number) => {
+      setNotes((current) => ({ ...current, job: sample.slice(0, length) }));
+    };
+    const timers = isCalm
+      ? [setTimeout(show, 0, sample.length)]
+      : Array.from(sample, (_, index) => setTimeout(show, index * TYPING_MS, index + 1));
+    timers.push(
+      setTimeout(
+        () => {
+          play.current(sample);
+        },
+        (isCalm ? 0 : sample.length * TYPING_MS) + READING_MS,
+      ),
+    );
+    typing.current = timers;
+    return () => {
+      timers.forEach(clearTimeout);
+    };
+  }, [sample]);
 
   return (
     <>
@@ -119,6 +156,9 @@ function Notes({ quoteId, onDraft, onUndo, isDemo }: Props & { readonly isDemo: 
             rows={5}
             maxLength={MAX_JOB_LENGTH}
             value={notes.job}
+            onFocus={() => {
+              typing.current.forEach(clearTimeout);
+            }}
             onChange={(event) => {
               write(event.target.value);
             }}
@@ -126,7 +166,9 @@ function Notes({ quoteId, onDraft, onUndo, isDemo }: Props & { readonly isDemo: 
         )}
       </Field>
       <div className="actions">
-        <button type="button" className="primary" disabled={busy || notes.job.trim() === ""} onClick={propose}>
+        <button type="button" className="primary" disabled={busy || notes.job.trim() === ""} onClick={() => {
+            propose(notes.job);
+          }}>
           {t.assistant.propose}
         </button>
         {dictation.isSupported && (
