@@ -184,3 +184,14 @@ test("a first visitor who picks Spanish gets the sample prices and jobs in Spani
   await page.getByRole("button", { name: "Enter as the owner" }).click();
   await expect(page.getByText("Remodelación del baño")).toBeVisible();
 });
+
+test("a link opens the demo in its language, and a later choice wins", async ({ page }) => {
+  await page.goto("/#es");
+  await expect(page.locator("html")).toHaveAttribute("lang", "es");
+  await page.getByRole("button", { name: "English" }).click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await page.goto("about:blank");
+  await page.goto("/#en");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});

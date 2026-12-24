@@ -27,8 +27,17 @@ export function writeStored(key: string, value: unknown): void {
 const LOCALE_KEY = "ai-quotes.locale";
 const THEME_KEY = "ai-quotes.theme";
 
+/** A link that ends in `#es` or `#en` opens the demo in that language, once: what is chosen later wins. */
+function localeOfLink(): Locale | null {
+  const result = localeSchema.safeParse(location.hash.slice(1));
+  if (!result.success) return null;
+  writeStored(LOCALE_KEY, result.data);
+  history.replaceState(null, "", location.pathname + location.search);
+  return result.data;
+}
+
 export function initialLocale(): Locale {
-  return readStored(LOCALE_KEY, localeSchema) ?? (navigator.language.startsWith("es") ? "es" : "en");
+  return localeOfLink() ?? readStored(LOCALE_KEY, localeSchema) ?? (navigator.language.startsWith("es") ? "es" : "en");
 }
 
 export function initialTheme(): Theme {
