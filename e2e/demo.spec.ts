@@ -77,7 +77,7 @@ test.describe("on a phone", () => {
   test("the tour speaks Spanish, can be left, and is for the owner", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Español" }).click();
-    await page.getByRole("button", { name: "Hacer el recorrido de 5 pasos" }).click();
+    await page.getByRole("button", { name: "Ver la demo en 5 pasos" }).click();
     const guide = page.getByRole("region", { name: "Recorrido guiado" });
     await expect(guide).toContainText("Paso 1 de 5");
     await expectAccessible(page, "tour in Spanish");
@@ -167,4 +167,20 @@ test("does not spin for ever over data from a newer version, and can start over"
   await enter(page);
   await goTo(page, "Customers");
   await expect(page.getByText("Jordan Blake")).toBeVisible();
+});
+
+test("a first visitor who picks Spanish gets the sample prices and jobs in Spanish", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Español" }).click();
+  await page.getByRole("button", { name: "Entrar como dueño" }).click();
+  await expect(heading(page, "Cotizaciones")).toBeVisible();
+  await expect(page.getByText("Remodelación del baño")).toBeVisible();
+  await page.getByRole("navigation").getByRole("link", { name: "Precios" }).click();
+  await expect(page.getByText("Pintar paredes, dos manos")).toBeVisible();
+  // With changes of their own, another language must not erase them.
+  await page.getByRole("navigation").getByRole("link", { name: "Ajustes" }).click();
+  await page.getByRole("button", { name: "Salir" }).click();
+  await page.getByRole("button", { name: "English" }).click();
+  await page.getByRole("button", { name: "Enter as the owner" }).click();
+  await expect(page.getByText("Remodelación del baño")).toBeVisible();
 });

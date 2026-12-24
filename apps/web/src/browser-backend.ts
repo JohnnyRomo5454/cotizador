@@ -8,6 +8,7 @@ import { openSharedPglite } from "@ai-quotes/db/browser";
 import type { Backend } from "./backend.ts";
 import DatabaseWorker from "./database.worker.ts?worker";
 import { canStore, CONTROL_CHANNEL, demoNames, failureChannel, removeOldData } from "./demo-storage.ts";
+import { initialLocale } from "./preferences.ts";
 
 const HOUR_MS = 3_600_000;
 /** Far longer than a slow phone needs. After this, something is wrong. */
@@ -17,7 +18,7 @@ const START_TIMEOUT_MS = 120_000;
 function openDatabase(dataDir: string): Promise<Database> {
   return new Promise((resolve, reject) => {
     const failures = new BroadcastChannel(failureChannel(dataDir));
-    const worker = new DatabaseWorker();
+    const worker = new DatabaseWorker({ name: initialLocale() });
     const stop = () => {
       clearTimeout(timer);
       failures.close();

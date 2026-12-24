@@ -7,6 +7,7 @@ import { z } from "zod";
 import { readStored, writeStored } from "./preferences.ts";
 
 const GENERATION_KEY = "ai-quotes.demo-generation";
+const USED_KEY = "ai-quotes.demo-used";
 const PROBE_TIMEOUT_MS = 5_000;
 const DATABASE = "ai-quotes-demo";
 const FILES = "ai-quotes-files";
@@ -63,10 +64,19 @@ export async function removeOldData(current: DemoNames): Promise<void> {
   }
 }
 
+/** From here on the sample data may have changes of the visitor. */
+export const markDemoUsed = (): void => {
+  writeStored(USED_KEY, true);
+};
+
+/** Nobody has entered yet, so the sample data can still be made in another language. */
+export const isDemoUntouched = (): boolean => readStored(USED_KEY, z.boolean()) !== true;
+
 /** Starts the demo over in every tab, from its sample data. */
 export function resetDemo(): void {
   writeStored(GENERATION_KEY, generation() + 1);
   writeStored("ai-quotes.session", null);
+  writeStored(USED_KEY, null);
   new BroadcastChannel(CONTROL_CHANNEL).postMessage("reset");
   location.hash = "/";
   location.reload();

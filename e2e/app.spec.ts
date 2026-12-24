@@ -396,7 +396,7 @@ test("applies company settings to new quotes and speaks Spanish", async ({ page,
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
   await page.getByRole("link", { name: "Cotizaciones" }).click();
   await page.getByRole("button", { name: "Nueva cotización" }).click();
-  await page.getByLabel("¿Cuál es el trabajo?").fill("Cerca del patio");
+  await page.getByLabel("¿Qué trabajo es?").fill("Cerca del patio");
   await page.getByRole("button", { name: /Iñaki Muñoz/ }).click();
   await page.getByRole("button", { name: "Crear cotización" }).click();
   const search = page.getByLabel("Agregar de tu lista de precios");

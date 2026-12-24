@@ -1,4 +1,4 @@
-import { customerDocument, reminderDate, tenantIdSchema, type TenantId } from "@ai-quotes/domain";
+import { customerDocument, reminderDate, tenantIdSchema, type Locale, type TenantId } from "@ai-quotes/domain";
 import { createCompany, createUser } from "./companies.ts";
 import { createCustomer } from "./customers.ts";
 import type { TenantDatabase, TenantTransaction } from "./database.ts";
@@ -10,6 +10,7 @@ import {
   DEMO_USERS,
   type DemoQuote,
 } from "./demo-data.ts";
+import { DEMO_SPANISH } from "./demo-data-es.ts";
 import { createPriceItem, type PriceItem } from "./price-items.ts";
 import { queueMail } from "./mail.ts";
 import { askQuestion } from "./questions.ts";
@@ -24,16 +25,22 @@ export interface SeedOptions {
   readonly newId: () => string;
   /** Another company with the same sample data. Defaults to the demo company. */
   readonly tenantId?: TenantId;
+  /** Language of the prices, the jobs and the documents. English unless said. */
+  readonly locale?: Locale;
 }
+
+type Say = (text: string) => string;
 
 /**
  * Creates the sample company with its price list, customers and quotes. Does
  * nothing when it already exists, so it is safe on every start.
  */
 export async function seedDemo(database: TenantDatabase, options: SeedOptions): Promise<void> {
-  const { now, newId } = options;
+  const { now, newId, locale = "en" } = options;
+  const say: Say = (text) => (locale === "es" ? (DEMO_SPANISH[text] ?? text) : text);
+  const company = { ...DEMO_COMPANY, locale, taxes: DEMO_COMPANY.taxes.map((tax) => ({ ...tax, name: say(tax.name) })) };
   await database.withTenant(options.tenantId ?? DEMO_TENANT_ID, async (tx) => {
-    if (!(await createCompany(tx, DEMO_COMPANY))) return;
+    if (!(await createCompany(tx, company))) return;
 
     const users = DEMO_USERS.map((user) => ({ id: newId(), ...user }));
     for (const user of users) await createUser(tx, user);
@@ -42,7 +49,7 @@ export async function seedDemo(database: TenantDatabase, options: SeedOptions): 
     const items = new Map<string, PriceItem>();
     for (const [category, prices] of Object.entries(DEMO_PRICES)) {
       for (const [name, unit, unitPriceCents, unitCostCents] of prices) {
-        const input = { name, description: "", category, unit, unitPriceCents, unitCostCents };
+        const input = { name: say(name), description: "", category: say(category), unit, unitPriceCents, unitCostCents };
         items.set(name, await createPriceItem(tx, newId(), input));
       }
     }
@@ -53,7 +60,7 @@ export async function seedDemo(database: TenantDatabase, options: SeedOptions): 
     for (const sample of DEMO_QUOTES) {
       const customerId = customerIds[sample.customer];
       if (customerId === undefined) throw new RangeError(`No customer for "${sample.title}"`);
-      await seedQuote(tx, sample, { customerId, ownerId, items, now, newId });
+      await seedQuote(tx, sample, { customerId, ownerId, items, say, now, newId });
     }
   });
 }
@@ -61,26 +68,28 @@ export async function seedDemo(database: TenantDatabase, options: SeedOptions): 
 interface SeedContext {
   readonly customerId: string;
   readonly ownerId: string | null;
+  /** By their English name. */
   readonly items: ReadonlyMap<string, PriceItem>;
+  readonly say: Say;
   readonly now: Date;
   readonly newId: () => string;
 }
 
 async function seedQuote(tx: TenantTransaction, sample: DemoQuote, context: SeedContext) {
-  const { customerId, ownerId, items, newId } = context;
+  const { customerId, ownerId, items, say, newId } = context;
   const at = (daysAgo: number) => new Date(context.now.getTime() - daysAgo * MS_PER_DAY);
   const author = { userId: ownerId, now: at(sample.daysAgo) };
 
-  const draft = await createQuote(tx, newId(), { customerId, title: sample.title }, author);
+  const draft = await createQuote(tx, newId(), { customerId, title: say(sample.title) }, author);
   let quote = await saveDraft(
     tx,
     draft.id,
     draft.revision,
     {
       customerId,
-      title: sample.title,
-      notes: sample.notes ?? "",
-      privateNotes: sample.privateNotes ?? "",
+      title: say(sample.title),
+      notes: say(sample.notes ?? ""),
+      privateNotes: say(sample.privateNotes ?? ""),
       validityDays: draft.validityDays,
       taxes: draft.taxes,
       deposit: draft.deposit,
@@ -90,7 +99,7 @@ async function seedQuote(tx: TenantTransaction, sample: DemoQuote, context: Seed
         return {
           id: newId(),
           priceItemId: item?.id ?? null,
-          description: name,
+          description: say(name),
           unit: item?.unit ?? "each",
           quantityThousandths,
           optional: sample.optional?.[name] !== undefined,
@@ -104,7 +113,7 @@ async function seedQuote(tx: TenantTransaction, sample: DemoQuote, context: Seed
     const actor = { userId: byContractor ? ownerId : null, now: at(daysAgo) };
     quote =
       type === "accept"
-        ? await accept(tx, quote, sample, actor)
+        ? await accept(tx, quote, sample, say, actor)
         : await changeQuote(tx, quote.id, { type, version: quote.currentVersion }, actor);
   }
 
@@ -118,12 +127,13 @@ async function seedQuote(tx: TenantTransaction, sample: DemoQuote, context: Seed
     await queueMail(tx, { id: newId(), quoteId, version, kind: "reminder", questionId: null, recipient, dueOn }, context.now);
   }
   if (sample.question !== undefined) {
-    await askQuestion(tx, { id: newId(), quoteId, version, text: sample.question }, at(1));
+    await askQuestion(tx, { id: newId(), quoteId, version, text: say(sample.question) }, at(1));
   }
 }
 
-async function accept(tx: TenantTransaction, quote: Quote, sample: DemoQuote, actor: Actor): Promise<Quote> {
-  const chosenLineIds = quote.lines.filter((line) => sample.optional?.[line.description] === true).map((line) => line.id);
+async function accept(tx: TenantTransaction, quote: Quote, sample: DemoQuote, say: Say, actor: Actor): Promise<Quote> {
+  const wanted = new Set(Object.entries(sample.optional ?? {}).flatMap(([name, isChosen]) => (isChosen ? [say(name)] : [])));
+  const chosenLineIds = quote.lines.filter((line) => wanted.has(line.description)).map((line) => line.id);
   const { totalCents } = customerDocument(customerSource(quote), chosenLineIds).totals;
   const signerName = quote.sentParties?.customerName ?? "";
   const input = { version: quote.version, chosenLineIds, totalCents, signerName, signature: null };

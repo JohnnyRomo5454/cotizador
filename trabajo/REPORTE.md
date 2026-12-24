@@ -46,3 +46,9 @@ Ninguna.
 1. **Revisar una cotización vencida o rechazada:** hoy hay que duplicarla.
 2. **Impuestos por línea:** hoy se aplican a toda la cotización.
 3. **Que un empleado cambie precios dentro de una cotización:** hoy puede, pero solo el dueño envía.
+
+## Cambio después de la cola 07: el español
+- La demo tiene los precios, trabajos y notas en español cuando el visitante elige español al entrar (`packages/db/src/demo-data-es.ts`). Si ya entró una vez, cambiar de idioma no borra lo suyo: con «Reiniciar demo» se cargan en el idioma nuevo.
+- Se reescribieron los textos que sonaban a traducción («partida», «Vale hasta», «Dibuja tu nombre»).
+- Un test comprueba que el asistente elige los mismos precios con los nombres en español y en inglés (`tests/demo-spanish.test.ts`).
+- 921 tests y 53 de navegador en verde.

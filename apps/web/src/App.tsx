@@ -5,7 +5,7 @@ import { z } from "zod";
 import { ApiFailure, createApi, type Api, type SignedIn } from "./api.ts";
 import { backendKind, startBackend, type Backend, type Send } from "./backend.ts";
 import { AppContext, TextContext, useApp } from "./context.ts";
-import { resetDemo } from "./demo-storage.ts";
+import { isDemoUntouched, markDemoUsed, resetDemo } from "./demo-storage.ts";
 import { dictionaries } from "./i18n/index.ts";
 import { applyPreferences, initialLocale, initialTheme, readStored, writeStored } from "./preferences.ts";
 import { navigate, useRoute, type Route } from "./router.ts";
@@ -126,6 +126,7 @@ export function App() {
     const signedIn = await request(client((await start()).send));
     session.current = { token: signedIn.token, role: signedIn.user.role };
     writeStored(SESSION_KEY, session.current);
+    if (local) markDemoUsed();
     setUser(signedIn.user);
   };
 
@@ -134,7 +135,13 @@ export function App() {
       <Entry
         t={t}
         locale={locale}
-        setLocale={setLocale}
+        setLocale={(next) => {
+          setLocale(next);
+          if (!local || !isDemoUntouched()) return;
+          // The sample prices and jobs were made in the other language.
+          applyPreferences(next, theme);
+          resetDemo();
+        }}
         demo={backend?.demo ?? local}
         forgets={backend?.forgets ?? false}
         enter={async (role, withTour) => {

@@ -10,7 +10,7 @@ const SHOWN_ROWS = 100;
 
 const SAMPLES = {
   en: "name,category,unit,price,cost\nPaint fence,Painting,linear ft,6.50,3.10\nPressure washing,Exterior,sq ft,0.45,0.15\n",
-  es: "partida;categoria;unidad;precio;costo\nPintar cerca;Pintura;pie lineal;6,50;3,10\nLavado a presión;Exterior;pie2;0,45;0,15\n",
+  es: "nombre;categoria;unidad;precio;costo\nPintar cerca;Pintura;pie lineal;6,50;3,10\nLavado a presión;Exterior;pie2;0,45;0,15\n",
 } as const;
 
 export function PriceImport() {

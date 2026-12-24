@@ -31,7 +31,7 @@ const TEXT = {
     quoteSubject: (company: string, number: number) => `Tu cotización #${String(number)} de ${company}`,
     quote: "Tu cotización está lista:",
     total: (amount: string) => `Total: ${amount}`,
-    options: "Tiene partidas opcionales que puedes agregar.",
+    options: "Tiene opciones que puedes agregar.",
     validUntil: (date: string) => `Puedes aceptarla hasta el ${date}.`,
     open: "Léela, haz una pregunta, acéptala o recházala aquí:",
     reminderSubject: (company: string, date: string) => `Tu cotización de ${company} vale hasta el ${date}`,

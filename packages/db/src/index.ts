@@ -5,6 +5,7 @@ export * from "./customers.ts";
 export type { Database, Queryable, TenantDatabase, TenantTransaction } from "./database.ts";
 export { DEMO_TENANT_ID, seedDemo } from "./demo.ts";
 export { DEMO_PRICES } from "./demo-data.ts";
+export { DEMO_SPANISH } from "./demo-data-es.ts";
 export { DataError, TransitionError, type DataErrorCode } from "./errors.ts";
 export { sha256Hex } from "./hash.ts";
 export * from "./mail.ts";

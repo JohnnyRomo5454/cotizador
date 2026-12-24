@@ -12,7 +12,8 @@ import {
   type Database,
   type TenantDatabase,
 } from "../src/index.ts";
-import { DEMO_COMPANY, DEMO_QUOTES } from "../src/demo-data.ts";
+import { DEMO_COMPANY, DEMO_PRICES, DEMO_QUOTES } from "../src/demo-data.ts";
+import { DEMO_SPANISH } from "../src/demo-data-es.ts";
 import { newId, NOW } from "./support.ts";
 
 const PAGE = { limit: 100, offset: 0 };
@@ -96,4 +97,26 @@ it("has stories that can happen whenever the demo is opened, all year round", ()
     }
   }
   expect([...impossible].slice(0, 3)).toEqual([]);
+});
+
+it("has every word of the sample data in Spanish, without repeating a price", () => {
+  const texts = [
+    ...DEMO_COMPANY.taxes.map((tax) => tax.name),
+    ...Object.entries(DEMO_PRICES).flatMap(([category, items]) => [category, ...items.map(([name]) => name)]),
+    ...DEMO_QUOTES.flatMap(({ title, notes, privateNotes, question, lines }) => [title, notes, privateNotes, question, ...lines.map(([name]) => name)]),
+  ].filter((text) => text !== undefined);
+  expect(texts.filter((text) => DEMO_SPANISH[text] === undefined)).toEqual([]);
+  expect(Object.keys(DEMO_SPANISH).filter((text) => !texts.includes(text))).toEqual([]);
+  const names = Object.values(DEMO_PRICES).flatMap((items) => items.map(([name]) => DEMO_SPANISH[name]));
+  expect(new Set(names).size).toBe(names.length);
+});
+
+it("creates the same company in Spanish, with the same totals", async () => {
+  const tenantId = tenantIdSchema.parse("de300000-0000-4000-8000-000000000003");
+  await seedDemo(db, { now: NOW, newId, tenantId, locale: "es" });
+  const read = (id: typeof tenantId) => db.withTenant(id, (tx) => listQuotes(tx, { search: "", status: null, customerId: null }, PAGE));
+  const [english, spanish] = [await read(DEMO_TENANT_ID), await read(tenantId)];
+  const facts = ({ items }: typeof english) => items.map(({ number, status, totalCents }) => ({ number, status, totalCents }));
+  expect(facts(spanish)).toEqual(facts(english));
+  expect(spanish.items.map((quote) => quote.title)).toContain("Remodelación del baño");
 });

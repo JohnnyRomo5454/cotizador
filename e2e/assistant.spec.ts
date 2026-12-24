@@ -131,10 +131,10 @@ test("works in Spanish and only with the keyboard", async ({ page }) => {
   await expect(summary).toContainText("Borrador con el asistente");
   await tabTo(page, summary);
   await page.keyboard.press("Enter");
-  const notes = page.getByLabel("¿Qué necesita el trabajo?");
+  const notes = page.getByLabel("¿Qué hay que hacer?");
   await tabTo(page, notes);
   await page.keyboard.type("Cambiar el inodoro y pintar las puertas interiores");
-  await tabTo(page, page.getByRole("button", { name: "Preparar un borrador" }));
+  await tabTo(page, page.getByRole("button", { name: "Preparar borrador" }));
   await page.keyboard.press("Enter");
   await expect(page.getByText("Se agregaron 2 líneas. 1 necesita que pongas precio o cantidad.")).toBeVisible();
   await expect(page.getByText("¿Cuántas unidades son de «Paint interior door»?")).toBeVisible();
