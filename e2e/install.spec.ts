@@ -92,6 +92,7 @@ test("a real install: sign in, quote, send, accept, with nothing of the demo", a
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByLabel("Currency")).toBeDisabled();
   await expect(page.getByLabel("Currency")).toHaveValue("CAD");
+  await expect(page.getByText(/demo/i)).toHaveCount(0);
 
   await page.getByRole("button", { name: "Change password" }).click();
   const dialog = page.getByRole("dialog");

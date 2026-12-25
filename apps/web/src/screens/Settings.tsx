@@ -17,7 +17,7 @@ const LANGUAGES = [
 ] as const;
 
 export function Settings() {
-  const { api, t, user, locale, theme, setLocale, setTheme, signOut, changePassword } = useApp();
+  const { api, t, user, locale, theme, setLocale, setTheme, signOut, changePassword, demo } = useApp();
   const [isChanging, setChanging] = useState(false);
   // Saving or changing the logo loads the company again, so the logo section is current.
   const company = useResource("company", () => api.company());
@@ -31,13 +31,15 @@ export function Settings() {
               <CompanyForm company={data} onSaved={company.reload} />
               <Logo company={data} onChanged={company.reload} />
               <AssistantUsage />
-              <section className="card">
-                <h2>{t.mailbox.title}</h2>
-                <p>{t.mailbox.hint}</p>
-                <a className="button" href="#/mailbox">
-                  {t.mailbox.open}
-                </a>
-              </section>
+              {demo && (
+                <section className="card">
+                  <h2>{t.mailbox.title}</h2>
+                  <p>{t.mailbox.hint}</p>
+                  <a className="button" href="#/mailbox">
+                    {t.mailbox.open}
+                  </a>
+                </section>
+              )}
             </>
           )}
         </Loaded>
