@@ -77,12 +77,38 @@ describe("checking what a model answered", () => {
       ["a total it worked out alone", "Room 12x15 ft, 8 ft high, paint the walls", { ...walls, measure: "amount", amount: 432 } as const],
       ["a number of rooms nobody gave", "Room 12x15 ft, 8 ft high, paint the walls", { ...walls, count: 3 }],
       ["inches taken for feet", 'Panel 12x15 inches, 8 ft high, paint the walls', walls],
-      ["meters for a price by the foot", "Room 12x15 m, 8 m high, paint the walls", { ...walls, unit: "sq_m" } as const],
-      ["meters it calls feet", "Room 12x15 m, 8 m high, paint the walls", walls],
       ["an area for a price by the length", "Room 12x15 ft", { ...walls, item: "i3", measure: "area" } as const],
       ["a price, not a size", "Room 12x15 ft, 8 ft high, paint the walls for $90", { ...walls, measure: "amount", amount: 90 } as const],
     ])("leaves %s to be filled in", (_name, job, line) => {
       expect(checkOne(job, line)).toMatchObject({ quantityThousandths: 0, quantityCheck: "missing" });
+    });
+
+    it("turns meters into feet for a price by the foot, and shows how", () => {
+      const inMeters = { ...walls, unit: "sq_m", length: 4, width: 5, height: 2.5, reason: "Said." } as const;
+      expect(checkOne("Room 4x5 m, 2.5 m high, paint the walls", inMeters)).toMatchObject({
+        unit: "sq_ft", quantityThousandths: 484_380, quantityCheck: null, reason: "Said. 2 × (4 + 5) × 2.5 = 45 m² = 484.38 sq ft",
+      });
+      const amount = { ...inMeters, measure: "amount", length: null, width: null, height: null, amount: 40 } as const;
+      expect(checkOne("Paint the walls, 40 m2", amount)).toMatchObject({ quantityThousandths: 430_560, quantityCheck: null, reason: "Said. 40 m² = 430.56 sq ft" });
+      const board = { item: "i3", unit: "linear_ft", reason: "Said." } as const;
+      expect(checkOne("Baseboard, 20 meters", { ...board, amount: 20, evidence: "Baseboard" })).toMatchObject({ quantityThousandths: 65_620, reason: "Said. 20 m = 65.62 linear ft" });
+      expect(checkOne("Room 4 x 5 m, new baseboard", { ...board, measure: "perimeter", amount: null, length: 4, width: 5, evidence: "new baseboard" }))
+        .toMatchObject({ quantityThousandths: 59_060, quantityCheck: null, reason: "Said. 2 × (4 + 5) = 18 m = 59.06 linear ft" });
+    });
+
+    it("turns feet into meters for a price by the meter", () => {
+      const deck = { item: "i5", unit: "sq_ft", measure: "area", amount: null, length: 16, width: 20, evidence: "deck" } as const;
+      expect(checkOne("Build a deck 16 x 20 ft", deck)).toMatchObject({ unit: "sq_m", quantityThousandths: 29_730, quantityCheck: null });
+    });
+
+    it("believes the notes and not the model about feet and meters, and asks to confirm", () => {
+      expect(checkOne("Room 4x5 m, 2.5 m high, paint the walls", { ...walls, length: 4, width: 5, height: 2.5 })).toMatchObject({ quantityThousandths: 484_380, quantityCheck: "not_stated" });
+      // Only the height has a unit.
+      expect(checkOne("Room 4x5, 2.5 m high, paint the walls", { ...walls, unit: "sq_m", length: 4, width: 5, height: 2.5 })).toMatchObject({ quantityThousandths: 484_380, quantityCheck: "not_stated" });
+    });
+
+    it("does not mix feet and meters in one measure", () => {
+      expect(checkOne("Room 12x15 ft, 2.5 m high, paint the walls", { ...walls, height: 2.5 })).toMatchObject({ quantityThousandths: 0, quantityCheck: "missing" });
     });
 
     it("asks to confirm sides with no unit when the price is by the meter", () => {

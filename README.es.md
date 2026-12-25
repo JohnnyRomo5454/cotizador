@@ -32,6 +32,7 @@ Cada punto está cubierto por pruebas automáticas; [las evidencias](docs/eviden
 - **Tus precios, nunca los de la IA.** Los precios y los costos no se le mandan al modelo, y si escribe alguno se ignora.
 - **Pregunta en vez de adivinar.** Una cantidad que las notas no dan, o algo que no está en tu lista, queda marcado y bloquea el envío.
 - **Nada sale sin el dueño.** Ve exactamente lo que recibirá el cliente. Los empleados preparan cotizaciones, pero no las envían.
+- **Pies o metros.** Un cuarto medido en metros sale en pies cuando el precio es por pie, con la cuenta a la vista.
 - **Dinero exacto.** Centavos enteros, con descuentos, varios impuestos y un anticipo sugerido, redondeados en un solo lugar.
 - **El cliente responde desde su teléfono.** Sin cuenta: marca partidas opcionales, acepta con su nombre escrito o dibujado, rechaza con un motivo o hace una pregunta.
 - **Lo enviado no cambia.** Un cambio crea una versión nueva, y la aceptación guarda la versión exacta, las partidas, el total, el nombre y la hora.
@@ -60,7 +61,7 @@ Cada punto está cubierto por pruebas automáticas; [las evidencias](docs/eviden
 
 Es la app completa, con su base de datos, dentro del navegador. El enlace de una cotización solo funciona en el navegador que la hizo, y no sale ningún correo.
 
-**La demo no usa un modelo de IA real.** Su asistente sigue reglas fijas con un vocabulario corto, para que cualquiera pueda probar el camino gratis. Acierta 59 de 61 casos escritos y no adivina ninguna cantidad, pero sus reglas se ajustaron con esos mismos casos: eso protege contra retrocesos y dice poco de un modelo real.
+**La demo no usa un modelo de IA real.** Su asistente sigue reglas fijas con un vocabulario corto, para que cualquiera pueda probar el camino gratis. Acierta 99 de 101 casos escritos y no adivina ninguna cantidad, pero sus reglas se ajustaron con esos mismos casos: eso protege contra retrocesos y dice poco de un modelo real.
 
 - **Un recorrido guiado de cinco pasos.** De la lista de precios a una cotización que aceptas como si fueras el cliente.
 - **Vuelve a empezar cuando quieras.** «Reiniciar demo» recupera los datos de ejemplo en todas las pestañas abiertas.

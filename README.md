@@ -32,6 +32,7 @@ Every point here is covered by automated tests; [the evidence](docs/evidence.md)
 - **Your prices, never the AI's.** Prices and costs are not sent to the model, and any it writes is ignored.
 - **Asks instead of guessing.** A quantity the notes do not give, or an item that is not on your list, is marked and blocks sending.
 - **Nothing goes out without the owner.** They see exactly what the customer will receive. Employees prepare quotes but cannot send them.
+- **Feet or meters.** A room measured in meters gets its quantity in feet when the price is by the foot, with the working shown.
 - **Exact money.** Whole cents, with discounts, several taxes and a suggested deposit, rounded in one place.
 - **The customer answers from their phone.** No account: they tick optional items, accept with a typed or drawn name, decline with a reason or ask a question.
 - **What was sent does not change.** A change makes a new version, and an acceptance keeps the exact version, items, total, name and time.
@@ -60,7 +61,7 @@ Every point here is covered by automated tests; [the evidence](docs/evidence.md)
 
 It is the whole app, with its database, inside the browser. The link of a quote only works in the browser that made it, and no email leaves it.
 
-**The demo does not use a real AI model.** Its assistant follows fixed rules with a short vocabulary, so anyone can try the path for free. It gets 59 of 61 written cases right and guesses no quantity, but its rules were tuned with those cases: that protects against regressions and says little about a real model.
+**The demo does not use a real AI model.** Its assistant follows fixed rules with a short vocabulary, so anyone can try the path for free. It gets 99 of 101 written cases right and guesses no quantity, but its rules were tuned with those cases: that protects against regressions and says little about a real model.
 
 - **A guided tour in five steps.** From the price list to a quote you accept as the customer.
 - **Starts over when you want.** “Reset demo” brings the sample data back, in every open tab.

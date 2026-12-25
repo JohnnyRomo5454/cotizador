@@ -1,4 +1,7 @@
-import { measureQuantity, quantityToText, searchKey, type Measure, type QuantityCheck, type Unit } from "@ai-quotes/domain";
+import {
+  convertMeasure, formatMeasure, measureQuantity, quantityToText, searchKey,
+  type LengthSystem, type Locale, type Measure, type QuantityCheck, type Unit,
+} from "@ai-quotes/domain";
 import { z } from "zod";
 import { hasSeveralSizes, plainText, statedNumbers, type NumberTag, type StatedNumber } from "./measures-in-text.ts";
 import { ModelError, rawLineSchema, type DraftRequest, type RawLine } from "./model.ts";
@@ -54,10 +57,16 @@ function supportOf(value: number, numbers: readonly StatedNumber[], clear: reado
   return tags.some((tag) => unclear.includes(tag)) ? "unclear" : "no";
 }
 
+/** What a number says it measures, when it is a length or an area in each system. */
+const SYSTEM_TAGS: Readonly<Record<LengthSystem, Readonly<Record<"length" | "area", NumberTag>>>> = {
+  feet: { length: "foot", area: "square_foot" },
+  meters: { length: "meter", area: "square_meter" },
+};
+
 interface Quantity {
   readonly quantityThousandths: number;
   readonly quantityCheck: QuantityCheck | null;
-  /** How it was worked out, when it was. */
+  /** How it was worked out, when it was: `2 × (12 + 15) × 8 = 432`. */
   readonly sum?: string;
 }
 const MISSING: Quantity = { quantityThousandths: 0, quantityCheck: "missing" };
@@ -68,8 +77,10 @@ class Checker {
   private readonly numbers: readonly StatedNumber[];
   private readonly usesMeters: boolean;
   private readonly hasSeveralSizes: boolean;
+  private readonly locale: Locale;
 
   constructor(request: DraftRequest) {
+    this.locale = request.locale;
     this.job = comparable(request.job);
     const plain = plainText(request.job);
     this.numbers = statedNumbers(plain);
@@ -118,19 +129,16 @@ class Checker {
 
   /** Lengths and areas are worked out here, from numbers that must be in the text. */
   private size(line: RawLine, unit: "sq_ft" | "sq_m" | "linear_ft"): Quantity {
-    // A measure in another unit is not converted: the contractor decides.
-    if (line.unit !== unit) return MISSING;
     const isArea = unit !== "linear_ft";
-    const sides: NumberTag = unit === "sq_m" ? "meter" : "foot";
+    const isAreaSaid = line.unit === "sq_ft" || line.unit === "sq_m";
+    if (isAreaSaid !== isArea || (!isArea && line.unit !== "linear_ft")) return MISSING;
     const [length, width, height, amount] = [line.length, line.width, line.height, line.amount].map(inThousandths);
     let measure: Measure;
     let used: number[];
-    let clear: NumberTag;
     if (line.measure === "amount") {
       if (!amount) return MISSING;
       measure = { kind: "amount", amount };
       used = [amount];
-      clear = unit === "linear_ft" ? "foot" : unit === "sq_ft" ? "square_foot" : "square_meter";
     } else {
       if (line.measure === "not_stated" || (line.measure === "perimeter") === isArea || !length || !width) return MISSING;
       if (line.measure === "walls") {
@@ -141,7 +149,6 @@ class Checker {
         measure = { kind: line.measure, length, width };
         used = [length, width];
       }
-      clear = sides;
     }
     const count = line.count === null ? 1_000 : inThousandths(line.count);
     if (count === null || count % 1_000 !== 0) return MISSING;
@@ -149,17 +156,33 @@ class Checker {
     const mixesRooms = count !== 1_000 && this.hasSeveralSizes;
     if (count !== 1_000 && supportOf(count, this.numbers, ["none"], []) === "no") return MISSING;
 
-    const support = used.map((value) => supportOf(value, this.numbers, [clear], ["none"]));
-    if (support.includes("no")) return MISSING;
+    // The notes decide whether these are feet or meters, not the model. First the system of the price.
+    const wanted: LengthSystem = unit === "sq_m" ? "meters" : "feet";
+    const kind = measure.kind === "amount" && isArea ? "area" : "length";
+    const readings = ([wanted, wanted === "feet" ? "meters" : "feet"] as const).map((system) => ({
+      system,
+      support: used.map((value) => supportOf(value, this.numbers, [SYSTEM_TAGS[system][kind]], ["none"])),
+    }));
+    const said = readings.find(({ support }) => support.every((each) => each === "yes")) ?? readings.find(({ support }) => !support.includes("no"));
+    if (said === undefined) return MISSING;
     const quantity = measureQuantity(measure, count);
     if (quantity === null) return MISSING;
     // "12 x 15" is feet for whoever prices by the foot, unless meters are around.
-    const assumed = support.includes("unclear") && (unit === "sq_m" || this.usesMeters);
+    const isAssumed = said.support.includes("unclear") && (unit === "sq_m" || this.usesMeters);
+    const isMisread = isArea && line.unit !== (said.system === "feet" ? "sq_ft" : "sq_m");
     return {
-      quantityThousandths: quantity,
-      quantityCheck: assumed || mixesRooms ? "not_stated" : null,
-      ...(measure.kind === "amount" ? {} : { sum: sumText(measure, count) }),
+      ...this.inUnit(quantity, unit, measure.kind === "amount" ? null : sumText(measure, count), said.system === wanted ? null : wanted),
+      quantityCheck: isAssumed || isMisread || mixesRooms ? "not_stated" : null,
     };
+  }
+
+  /** The quantity in the unit of the price, and how it was worked out. `to` is null when it already is in that unit. */
+  private inUnit(quantity: number, unit: "sq_ft" | "sq_m" | "linear_ft", sum: string | null, to: LengthSystem | null) {
+    if (to === null) return { quantityThousandths: quantity, ...(sum === null ? {} : { sum: `${sum} = ${quantityToText(quantity)}` }) };
+    const kind = unit === "linear_ft" ? "length" : "area";
+    const converted = convertMeasure(quantity, kind, to);
+    const other = kind === "length" ? `${quantityToText(quantity)} m` : formatMeasure(quantity, to === "feet" ? "sq_m" : "sq_ft", this.locale);
+    return { quantityThousandths: converted, sum: [sum, other, formatMeasure(converted, unit, this.locale)].filter((part) => part !== null).join(" = ") };
   }
 }
 
@@ -184,7 +207,7 @@ function checkLine(raw: RawLine, checker: Checker, items: PreparedRequest["items
   const reason = mentionsMoney(raw.reason) ? null : modelLine(raw.reason, MAX_REASON);
   const { sum, ...quantity } = checker.quantity(raw, unit, evidence);
   const why = reason ?? modelLine(evidence ?? "", MAX_REASON) ?? description.slice(0, MAX_REASON);
-  const ending = sum === undefined ? "" : ` ${sum} = ${quantityToText(quantity.quantityThousandths)}`;
+  const ending = sum === undefined ? "" : ` ${sum}`;
   return { item, description, unit, ...quantity, reason: `${why.slice(0, MAX_REASON - ending.length)}${ending}` };
 }
 

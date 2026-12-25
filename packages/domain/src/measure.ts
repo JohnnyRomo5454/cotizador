@@ -29,3 +29,17 @@ export function measureQuantity(measure: Measure, count = 1_000): number | null 
   const total = times(one(), BigInt(count));
   return total <= 0n || total > MAX_QUANTITY ? null : toExactNumber(total);
 }
+
+export type LengthSystem = "feet" | "meters";
+/** A foot is 0.3048 m, exactly, by its definition. */
+const FOOT = { of: 3_048n, in: 10_000n } as const;
+
+/**
+ * The same length or area in feet, or in meters, to the nearest hundredth.
+ * Both quantities are integer thousandths of their own unit.
+ */
+export function convertMeasure(thousandths: number, kind: "length" | "area", to: LengthSystem): number {
+  const power = (value: bigint) => (kind === "area" ? value * value : value);
+  const [times, over] = to === "feet" ? [power(FOOT.in), power(FOOT.of)] : [power(FOOT.of), power(FOOT.in)];
+  return toExactNumber(divideHalfUp(BigInt(thousandths) * times, over * 10n) * 10n);
+}

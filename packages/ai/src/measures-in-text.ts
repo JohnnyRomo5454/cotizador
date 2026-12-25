@@ -43,10 +43,12 @@ const TAGS: readonly (readonly [NumberTag, RegExp])[] = [
   ["meter", /^[- ]?(?:(?:linear|lineal)[- ])?(?:m|mts?|meters?|metres?|metros?)(?![\p{L}\d])/u],
   ["hour", /^[- ]?(?:of |de )?(?:h|hrs?|hours?|horas?)(?![\p{L}\d])/u],
 ];
-const BETWEEN_SIDES = /^ ?(?:x|by|por) ?(?=\d)/u;
+const BETWEEN_SIDES = /^(?: (?:wide|long|de (?:ancho|largo|fondo)))? ?(?:x|by|por) ?(?=\d)/u;
 /** What joins the two ends of "3 or 4 doors" or "200-250 sq ft". */
 const RANGE = /^ ?(?:-|–|or|to|o|a|u) ?$/u;
 const RANGE_IN_WORDS = /\b(?:between|entre) $/u;
+/** "Bathroom 2", "unit 14" and "May 5" count nothing. */
+const NAMED_WITH_NUMBER = /(?:\b(?:unit|apt|apartment|suite|room|bathroom|bedroom|floor|level|building|phase|lot|number|unidad|apto|depto|cuarto|bano|recamara|piso|nivel|edificio|fase|lote|numero|january|february|march|april|may|june|july|august|september|october|november|december)|#) ?$/u;
 const AND_A_HALF = /^ ?(?:\p{L}+ )?(?:and a half|y medi[ao])\b/u;
 /** `12' 6"` or `12 ft 6 in` is one length. */
 const FEET_AND_INCHES = /(?<![\d.,])(\d+) ?(?:'|ft|feet|foot|pies?) ?(?:y )?(\d{1,2}) ?(?:"|in\b|inch(?:es)?\b|pulgadas?\b)/gu;
@@ -76,9 +78,11 @@ export function statedNumbers(plain: string): StatedNumber[] {
         : parseQuantityText(number);
     if (thousandths === null || !Number.isSafeInteger(thousandths)) continue;
     const rest = plain.slice(match.index + whole.length);
-    const tag = closesRange ? "range" : tagAfter(rest);
+    const read = closesRange ? "range" : tagAfter(rest);
+    const isSide = read === "none" && (BETWEEN_SIDES.test(rest) || /\d ?(?:x|by|por) ?$/u.test(plain.slice(0, match.index)));
+    const tag = read === "none" && !isSide && NAMED_WITH_NUMBER.test(plain.slice(0, match.index)) ? "other" : read;
     const half = AND_A_HALF.test(rest) ? 500 : 0;
-    found.push({ thousandths: thousandths + half, tag, side: tag === "none" && BETWEEN_SIDES.test(rest) });
+    found.push({ thousandths: thousandths + half, tag, side: read === "none" && BETWEEN_SIDES.test(rest) });
   }
   for (const [, feet, inches] of plain.matchAll(FEET_AND_INCHES)) {
     found.push({ thousandths: Number(feet) * 1_000 + Math.round((Number(inches) * 1_000) / 12), tag: "foot", side: false });
@@ -92,9 +96,12 @@ export function statedNumbers(plain: string): StatedNumber[] {
   });
 }
 
-const FEET_OR_METERS = String.raw`(?:ft|feet|foot|pies?|m|metros?|')?`;
+/** How a length is said, in either system. */
+export const LENGTH_UNIT = String.raw`(?:ft|feet|foot|pies?|m|mts?|met(?:er|re|ro)s?|')`;
 const SIDE = String.raw`(\d+(?: \d+/\d+|[.,]\d+)?)`;
-const SIDES = new RegExp(String.raw`${SIDE} ?${FEET_OR_METERS} ?(?:x|by|por) ?${SIDE}(?: ?(?:${FEET_OR_METERS}(?: ?(?:x|by) ?(\d+(?:[.,]\d+)?))?))`, "gu");
+/** "12 ft wide by 15 long", "4 metros de ancho por 5". */
+const WHICH_SIDE = String.raw`(?: (?:wide|long|de (?:ancho|largo|fondo)))?`;
+const SIDES = new RegExp(String.raw`${SIDE} ?${LENGTH_UNIT}?${WHICH_SIDE} ?(?:x|by|por) ?${SIDE}(?: ?(?:${LENGTH_UNIT}?${WHICH_SIDE}(?: ?(?:x|by|por) ?(\d+(?:[.,]\d+)?))?))`, "gu");
 
 /** Every "12 x 15" or "12 x 15 x 8" in the text. Expects the result of `plainText`. */
 export function statedSides(plain: string): RegExpMatchArray[] {

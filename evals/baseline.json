@@ -1,10 +1,13 @@
 {
-  "cases": 61,
-  "perfect": 59,
-  "expectedLines": 117,
-  "rightLines": 115,
-  "extraLines": 2,
+  "cases": 101,
+  "perfect": 99,
+  "expectedLines": 195,
+  "rightLines": 192,
+  "extraLines": 0,
   "guessedQuantities": 0,
   "wrongQuantities": 0,
-  "knownMisses": ["dictated-es", "changed-mind"]
+  "knownMisses": [
+    "paint-all-of-them",
+    "same-floor-later"
+  ]
 }

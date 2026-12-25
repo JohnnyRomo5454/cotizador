@@ -98,6 +98,52 @@ describe("the demo assistant", () => {
     expect((await run(job, locale, both)).proposal.lines.map((line) => line.description)).toEqual(lines);
   });
 
+  const item = (name: string, index: number, unit: ListItem["unit"] = "each"): ListItem => ({ id: `00000000-0000-4000-8000-0000000002${String(index).padStart(2, "0")}`, name, unit, category: "", description: "" });
+  const questions = async (job: string, locale: "en" | "es", names: readonly string[]) => (await run(job, locale, names.map((name, index) => item(name, index)))).proposal.questions;
+
+  it.each([
+    ["The faucet is leaking.", "en", "You also wrote: “The faucet is leaking”. Is there anything to do there?"],
+    ["The roof leaks.", "en", "You also wrote: “The roof leaks”. Is there anything to do there?"],
+    ["El inodoro y el fregadero están goteando.", "es", "También escribiste: «El inodoro y el fregadero están goteando». ¿Hay que hacer algo ahí?"],
+  ] as const)("does not turn a remark into work, and does not lose it either: %s", async (job, locale, question) => {
+    const { proposal } = await run(job, locale, ["Replace faucet", "Install toilet", "Install kitchen sink"].map((name, index) => item(name, index)));
+    expect(proposal).toEqual({ lines: [], questions: [question] });
+  });
+
+  it("does not ask about a remark that was answered by what came next, nor about what is only talk", async () => {
+    expect(await questions("The faucet is leaking. Replace it.", "en", ["Replace faucet"])).toEqual([]);
+    expect(await questions("She has two dogs. Replace the faucet.", "en", ["Replace faucet"])).toEqual([]);
+    expect(await questions("Install the sink with two faucets, keep the cabinets.", "en", ["Install kitchen sink"])).toEqual([]);
+  });
+
+  it("asks what goes in a room that is done again, unless the notes say it", async () => {
+    expect(await questions("Bathroom remodel", "en", ["Install toilet"])).toEqual([expect.stringContaining("What goes in the bathroom")]);
+    expect(await questions("Cocina nueva", "es", ["Install toilet"])).toEqual([expect.stringContaining("¿Qué incluye la cocina")]);
+    expect(await questions("Bathroom remodel. Install a toilet.", "en", ["Install toilet"])).toEqual([]);
+  });
+
+  it("takes a room to paint for its walls, and asks about the rest", async () => {
+    const { proposal } = await run("Paint the living room, 12x15, 8 ft ceilings.");
+    expect(proposal.lines).toMatchObject([{ description: "Paint walls", quantityThousandths: 432_000, quantityCheck: null }]);
+    expect(proposal.questions).toEqual(["Are the ceiling and the trim painted too?"]);
+    expect((await run("Paint the living room, 12x15, 8 ft ceilings, walls only.")).proposal).toMatchObject({ lines: [{ quantityThousandths: 432_000 }], questions: [] });
+  });
+
+  it("finds what each company added to its list, by its own words", async () => {
+    const own = [item("Install skylight", 1), item("Replace water heater", 2), item("Instalar cámara de seguridad", 3)];
+    const lines = async (job: string, locale: "en" | "es" = "en") => (await run(job, locale, own)).proposal.lines.map(({ item: found, quantityThousandths }) => [found?.name, quantityThousandths / 1_000]);
+    expect(await lines("Put in 2 skylights and a new water heater.")).toEqual([["Install skylight", 2], ["Replace water heater", 1]]);
+    expect(await lines("Instalar 4 cámaras de seguridad.", "es")).toEqual([["Instalar cámara de seguridad", 4]]);
+    // Water alone is not a water heater.
+    expect(await lines("Replace the water filter.")).toEqual([[undefined, 1]]);
+  });
+
+  it("says who is left to take the old one out when the list does not have it", async () => {
+    const { proposal } = await run("Replace the vanity with a toilet.", "en", [item("Install toilet", 1)]);
+    expect(proposal.lines).toMatchObject([{ description: "Install toilet" }]);
+    expect(proposal.questions).toEqual(["Who takes the old one out in “Replace the vanity with a toilet”? That is not in your price list."]);
+  });
+
   it("asks about a Spanish order that it does not know, instead of guessing", async () => {
     const { proposal } = await run("Encerar la alfombra de 10 por 12.", "es", both);
     expect(proposal.lines).toMatchObject([{ item: null }]);

@@ -88,7 +88,7 @@ export const DEMO_PRICES: Readonly<
     ["Add outlet", "each", 21_000, 11_500],
   ],
   Exterior: [
-    ["Build deck", "sq_m", 42_000, 27_500],
+    ["Build deck", "sq_ft", 4_200, 2_750],
     ["Install fence", "linear_ft", 5_800, 3_700],
     ["Replace window", "each", 78_000, 53_000],
     ["Install gutter", "linear_ft", 1_450, 820],
@@ -141,7 +141,7 @@ export const DEMO_QUOTES: readonly DemoQuote[] = [
     customer: 3,
     title: "Backyard deck",
     daysAgo: 75,
-    lines: [["Build deck", 22_300], ["Permit handling", 1_000], ["General labor", 6_000]],
+    lines: [["Build deck", 223_000], ["Permit handling", 1_000], ["General labor", 6_000]],
     // Two days past the last one: a change of clocks can move a date by one.
     story: [["send", 74], ["view", 73], ["expire", 42]],
   },
