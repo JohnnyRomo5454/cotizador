@@ -420,6 +420,52 @@ fieldset {
   text-align: center;
 }
 
+.first-steps {
+  display: grid;
+  gap: 1.25rem;
+  margin: 1rem 0 0.25rem;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.first-steps li {
+  position: relative;
+  min-height: 2.25rem;
+  padding-left: 3.25rem;
+  counter-increment: step;
+}
+.first-steps li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--accent);
+  font-weight: 700;
+}
+.first-steps a,
+.first-steps .link {
+  display: inline-block;
+  min-height: 0;
+  padding: 0.125rem 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 1.125rem;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.first-steps p {
+  margin: 0.125rem 0 0;
+}
+
 .state.empty {
   border: 1px dashed var(--line);
   border-radius: 0.75rem;

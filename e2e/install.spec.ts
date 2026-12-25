@@ -45,14 +45,18 @@ test("a real install: sign in, quote, send, accept, with nothing of the demo", a
   await expect(page.getByRole("heading", { level: 1, name: "Quotes" })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "About this demo" })).toHaveCount(0);
 
-  // The currency can be chosen until there is a quote.
-  await page.getByRole("link", { name: "Settings" }).click();
+  // A new company is told what to do first. The currency can be chosen until there is a quote.
+  await expect(page.getByRole("heading", { name: "Three steps to your first quote" })).toBeVisible();
+  await expect(page.getByLabel("Search by title, customer or number")).toHaveCount(0);
+  await expectAccessible(page, "first day");
+  await expectNoOverflow(page, "first day");
+  await page.getByRole("link", { name: "Check your company" }).click();
   await page.getByLabel("Currency").selectOption({ label: "Canadian dollars (CAD)" });
   await page.getByRole("button", { name: "Save company settings" }).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Quotes" }).click();
 
-  await page.getByRole("button", { name: "New quote" }).click();
+  await page.getByRole("button", { name: "Make your first quote" }).click();
   await page.getByLabel("What is the job?").fill("Roof repair");
   await page.getByText("New customer").click();
   await page.getByLabel("Customer name").fill("Ana Núñez");

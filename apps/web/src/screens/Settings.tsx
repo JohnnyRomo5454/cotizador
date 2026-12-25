@@ -16,6 +16,8 @@ const LANGUAGES = [
   ["es", "Español"],
 ] as const;
 
+const startOfLine = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
 export function Settings() {
   const { api, t, user, locale, theme, setLocale, setTheme, signOut, changePassword, demo } = useApp();
   const [isChanging, setChanging] = useState(false);
@@ -231,7 +233,7 @@ function CompanyForm({ company, onSaved }: { company: CompanyView; onSaved: () =
         onValue={(value) => {
           change({ currency: currencySchema.parse(value) });
         }}
-        options={currencySchema.options.map((option) => [option, currencyName(option, locale)] as const)}
+        options={currencySchema.options.map((option) => [option, startOfLine(currencyName(option, locale))] as const)}
       />
       <p className="hint">{company.hasQuotes ? t.settings.currencyFixed : t.settings.currencyOnce}</p>
       <SelectField

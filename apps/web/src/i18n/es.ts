@@ -95,6 +95,12 @@ export const es: Dictionary = {
     searchLabel: "Buscar por título, cliente o número",
     emptyTitle: "Todavía no hay cotizaciones",
     empty: "Crea la primera para verla aquí.",
+    firstTitle: "Tres pasos hasta tu primera cotización",
+    firstSteps: {
+      company: { title: "Revisa tu empresa", why: "Nombre, logo, impuestos y moneda. La moneda ya no se puede cambiar cuando hay una cotización." },
+      prices: { title: "Trae tu lista de precios", why: "Basta con una hoja de cálculo. El asistente solo usa los precios de tu lista." },
+      quote: { title: "Haz tu primera cotización", why: "Di qué necesita el trabajo, revisa el borrador y envía el enlace." },
+    },
     noMatch: "Ninguna cotización coincide.",
     validUntil: (date: string) => `Válida hasta el ${date}`,
     pastDate: "Fecha vencida",

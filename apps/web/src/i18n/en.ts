@@ -95,6 +95,12 @@ export const en = {
     searchLabel: "Search by title, customer or number",
     emptyTitle: "No quotes yet",
     empty: "Create your first quote to see it here.",
+    firstTitle: "Three steps to your first quote",
+    firstSteps: {
+      company: { title: "Check your company", why: "Name, logo, taxes and currency. The currency can't be changed once there is a quote." },
+      prices: { title: "Bring your price list", why: "A spreadsheet is enough. The assistant only uses prices that are on your list." },
+      quote: { title: "Make your first quote", why: "Say what the job needs, review the draft and send the link." },
+    },
     noMatch: "No quotes match your search.",
     validUntil: (date: string) => `Valid until ${date}`,
     pastDate: "Past its date",
