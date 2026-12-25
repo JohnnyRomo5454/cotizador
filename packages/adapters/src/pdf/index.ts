@@ -4,7 +4,7 @@ import {
   formatInstant,
   formatMoney,
   formatPercent,
-  formatQuantity,
+  formatMeasure,
   SIGNATURE_HEIGHT,
   SIGNATURE_WIDTH,
   type CustomerDocument,
@@ -105,7 +105,7 @@ function layOut(pages: Pages, quote: QuotePdf, { regular, bold }: Fonts, logo: P
   // The numbers take the room they need, and the description gets the rest.
   const rows = document.lines.map((line) => ({
     line,
-    quantity: `${formatQuantity(line.quantityThousandths, locale)} ${t.units[line.unit]}`,
+    quantity: formatMeasure(line.quantityThousandths, line.unit, locale),
     price: line.unitPriceCents === null ? t.priceToConfirm : money(line.unitPriceCents),
     amount: line.totalCents === null ? "—" : money(line.totalCents),
   }));

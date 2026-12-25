@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   centsToText,
+  formatMeasure,
   formatMoney,
   formatPercent,
   formatQuantity,
@@ -62,5 +63,20 @@ describe("sniffImageType", () => {
     expect(sniffImageType(ascii("RIFF0000WEBPVP8 "))).toBe("image/webp");
     expect(sniffImageType(ascii("<svg xmlns='x'/>"))).toBeNull();
     expect(sniffImageType(new Uint8Array())).toBeNull();
+  });
+});
+
+describe("formatMeasure", () => {
+  it.each([
+    [1000, "each", "en", "1 each"],
+    [22_000, "each", "es", "22 unidades"],
+    [1000, "each", "es", "1 unidad"],
+    [500, "hour", "en", "0.5 hours"],
+    [1000, "hour", "en", "1 hour"],
+    [46_500, "sq_ft", "es", "46.5 pies²"],
+    [280_000, "sq_ft", "en", "280 sq ft"],
+    [2000, "linear_ft", "es", "2 pies lineales"],
+  ] as const)("writes %d of %s in %s as %s", (thousandths, unit, locale, text) => {
+    expect(formatMeasure(thousandths, unit, locale)).toBe(text);
   });
 });

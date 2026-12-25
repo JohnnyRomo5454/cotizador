@@ -141,7 +141,7 @@ export const en = {
     validityLabel: "Valid for (days)",
     languageLabel: "Language of the quote",
     optionalShort: "optional",
-    lineSummary: (quantity: string, unit: string, price: string | null) => (price === null ? `${quantity} ${unit}` : `${quantity} ${unit} × ${price}`),
+    lineSummary: (measure: string, price: string | null) => (price === null ? measure : `${measure} × ${price}`),
     optionalLine: "Optional: the customer decides",
     optionalNote: "Optional items are not in this total.",
     items: "Items",

@@ -3,7 +3,7 @@ import {
   formatCalendarDate,
   formatMoney,
   formatPercent,
-  formatQuantity,
+  formatMeasure,
   type CustomerDocument,
 } from "@ai-quotes/domain";
 import type { ReactNode } from "react";
@@ -54,7 +54,7 @@ export function QuoteDocument({ quote, logoUrl, headingLevel, isAccepted = false
           <tr key={line.id}>
             <td>{before === undefined ? line.description : before(line)}</td>
             <td className="number" data-label={d.quantity}>
-              {formatQuantity(line.quantityThousandths, locale)} {d.units[line.unit]}
+              {formatMeasure(line.quantityThousandths, line.unit, locale)}
             </td>
             <td className="number" data-label={d.price}>
               {line.unitPriceCents === null ? d.priceToConfirm : money(line.unitPriceCents)}

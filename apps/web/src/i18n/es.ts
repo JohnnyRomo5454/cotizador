@@ -141,7 +141,7 @@ export const es: Dictionary = {
     validityLabel: "Válida por (días)",
     languageLabel: "Idioma de la cotización",
     optionalShort: "opcional",
-    lineSummary: (quantity: string, unit: string, price: string | null) => (price === null ? `${quantity} ${unit}` : `${quantity} ${unit} × ${price}`),
+    lineSummary: (measure: string, price: string | null) => (price === null ? measure : `${measure} × ${price}`),
     optionalLine: "Opcional: el cliente decide",
     optionalNote: "Las líneas opcionales no están en este total.",
     items: "Líneas",

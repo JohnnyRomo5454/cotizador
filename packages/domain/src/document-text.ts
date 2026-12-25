@@ -1,3 +1,4 @@
+import { formatQuantity } from "./number-text.ts";
 import type { Unit } from "./quote-input.ts";
 import type { Locale } from "./records.ts";
 
@@ -34,6 +35,8 @@ interface DocumentText {
   readonly recordNote: string;
   readonly page: (page: number, pages: number) => string;
   readonly units: Readonly<Record<Unit, string>>;
+  /** After any quantity but one. */
+  readonly unitsMany: Readonly<Record<Unit, string>>;
   readonly months: readonly string[];
 }
 
@@ -67,6 +70,7 @@ export const DOCUMENT_TEXT: Readonly<Record<Locale, DocumentText>> = {
     recordNote: "This is a record of the acceptance, not a certified signature.",
     page: (page, pages) => `Page ${String(page)} of ${String(pages)}`,
     units: { hour: "hour", each: "each", sq_ft: "sq ft", sq_m: "m²", linear_ft: "linear ft", lump_sum: "whole job" },
+    unitsMany: { hour: "hours", each: "each", sq_ft: "sq ft", sq_m: "m²", linear_ft: "linear ft", lump_sum: "whole jobs" },
     months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
   },
   es: {
@@ -98,9 +102,16 @@ export const DOCUMENT_TEXT: Readonly<Record<Locale, DocumentText>> = {
     recordNote: "Esto es un registro de la aceptación, no una firma certificada.",
     page: (page, pages) => `Página ${String(page)} de ${String(pages)}`,
     units: { hour: "hora", each: "unidad", sq_ft: "pie²", sq_m: "m²", linear_ft: "pie lineal", lump_sum: "trabajo completo" },
+    unitsMany: { hour: "horas", each: "unidades", sq_ft: "pies²", sq_m: "m²", linear_ft: "pies lineales", lump_sum: "trabajos completos" },
     months: ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
   },
 };
+
+/** A quantity with its unit, such as `1 hour` or `22 unidades`. */
+export function formatMeasure(thousandths: number, unit: Unit, locale: Locale): string {
+  const { units, unitsMany } = DOCUMENT_TEXT[locale];
+  return `${formatQuantity(thousandths, locale)} ${(thousandths === 1000 ? units : unitsMany)[unit]}`;
+}
 
 /**
  * A calendar date such as `2026-03-31`, written out. Written by hand because

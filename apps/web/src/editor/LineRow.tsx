@@ -1,4 +1,4 @@
-import { formatMoney, formatQuantity, parsePriceText, parseQuantityText, unitSchema, type Unit } from "@ai-quotes/domain";
+import { formatMeasure, formatMoney, parsePriceText, parseQuantityText, unitSchema, type Unit } from "@ai-quotes/domain";
 import { memo, useEffect, useRef, useState } from "react";
 import { useApp } from "../context.ts";
 import { CheckField, SelectField, TextField } from "../ui/components.tsx";
@@ -55,7 +55,7 @@ export const LineRow = memo(function LineRow(props: Props) {
         <strong>{name}</strong>
         <b className="money">{props.totalCents === null ? "" : formatMoney(props.totalCents, locale)}</b>
         <span className="hint">
-          {t.editor.lineSummary(quantity === null ? line.quantity : formatQuantity(quantity, locale), t.units[line.unit], unitPrice === null ? null : formatMoney(unitPrice, locale))}
+          {t.editor.lineSummary(quantity === null ? `${line.quantity} ${t.units[line.unit]}` : formatMeasure(quantity, line.unit, locale), unitPrice === null ? null : formatMoney(unitPrice, locale))}
           {line.optional && `, ${t.editor.optionalShort}`}
         </span>
       </button>
