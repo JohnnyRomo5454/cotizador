@@ -146,6 +146,8 @@ export const EVAL_CASES: readonly EvalCase[] = [
   { id: "dictated-rooms", kind: "messy", locale: "en", job: "she wants vinyl plank in the kitchen its 10 by 14 and in the hall 4 by 12", lines: [["Install luxury vinyl plank", 140], ["Install luxury vinyl plank", 48]] },
   { id: "dictated-deck-es", kind: "messy", locale: "es", job: "tengo una terraza de 12 por 16 pies y quiero cambiarla", lines: [["Build deck", 192]] },
   { id: "dictated-sizes-es", kind: "messy", locale: "es", job: "pintar 2 cuartos uno de 10 por 12 y otro de 11 por 13 con techo de 8 pies", lines: [["Paint walls, two coats", 352], ["Paint walls, two coats", 384]] },
+  { id: "carpet-then-doors", kind: "messy", locale: "en", job: "Living room has carpet. Install 2 doors.", lines: [[null, "?"]] },
+  { id: "and-paint", kind: "messy", locale: "en", job: "Hang drywall, 400 sq ft, and paint. New baseboard, 60 ft, and paint it.", lines: [["Hang and finish drywall", 400], ["Paint walls, two coats", 400], ["Install baseboard", 60], ["Paint trim", 60]] },
   { id: "same-floor-later", kind: "messy", locale: "en", job: "Take out the old tile floor and put in vinyl plank. It is 200 sq ft altogether.", lines: [["Remove tile floor", 200], ["Install luxury vinyl plank", 200]] },
   { id: "holes", kind: "messy", locale: "en", job: "Patch five small holes and one large hole, then skim coat the wall, 90 square feet.", lines: [["Patch small hole", 5], ["Patch large hole", 1], ["Skim coat wall", 90]] },
 ];

@@ -156,7 +156,7 @@ A request carries an id chosen by the app. Repeating it returns the same draft a
 
 ### Measuring the drafts
 
-`npm run eval` runs 106 cases, in English and Spanish, through the same path as the product and counts right lines, lines nobody asked for, and quantities presented as ready that the notes do not say. `evals/evals.test.ts` compares the result with `evals/baseline.json` and fails if anything changes or if a single quantity is guessed.
+`npm run eval` runs 108 cases, in English and Spanish, through the same path as the product and counts right lines, lines nobody asked for, and quantities presented as ready that the notes do not say. `evals/evals.test.ts` compares the result with `evals/baseline.json` and fails if anything changes or if a single quantity is guessed.
 
 The rules of the demo model were tuned with these same cases, so the result guards against regressions. It is not an estimate of how it does with new text, nor of how a real model does.
 

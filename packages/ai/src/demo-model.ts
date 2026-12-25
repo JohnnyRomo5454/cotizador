@@ -95,7 +95,9 @@ class Listener {
       this.unknown(clause);
       return;
     }
-    const task = this.toldApart(this.inPlaceOf(meant, clause), before);
+    const asked = this.inPlaceOf(meant, clause);
+    // "The floor is 5 by 8, she wants tile": of all the tile, the one for the floor.
+    const task = before === null ? asked : { ...asked, said: this.draft.toldApart(asked.said, nounsOf(before.ideas.things)) };
     // "Two rooms, 10x12 and 11x14": each size is one of them.
     const known = this.hasSizes && EVERY_ROOM.test(plain) ? null : this.room ?? this.sizeOf(plain);
     const size = known !== null && next?.isSize === true ? { ...known, count: null } : known;
@@ -179,9 +181,12 @@ class Listener {
     }
     if (!isNamed && before !== null && ideas.actions.size > 0 && (this.isOnlyVerb(clause) || this.speaksOfBefore(clause))) {
       // "Paint them", "put in a new one": what was said before.
-      const things = new Set([...before.ideas.things, ...ideas.things]);
-      if (countIn(plain) !== undefined) return { ...task, said: { ...ideas, things } };
-      return { said: { ...ideas, things }, start: start - before.end < 200 ? before.start : start, end, plain: `${before.plain} ${plain}` };
+      const same: Ideas = { ...ideas, things: new Set([...before.ideas.things, ...ideas.things]) };
+      // "Hang drywall and paint": the walls, not the drywall.
+      const isWalls = ideas.actions.has("paint") && !clause.speaksOfBefore && !this.draft.has(same);
+      const meant = isWalls ? { ...ideas, things: new Set(["wall"]) } : same;
+      if (countIn(plain) !== undefined) return { ...task, said: meant };
+      return { said: meant, start: start - before.end < 200 ? before.start : start, end, plain: `${before.plain} ${plain}` };
     }
     if (said.actions.size > 0) return task;
     // "Walls and ceiling need two coats of paint": the verb comes later.
@@ -189,13 +194,6 @@ class Listener {
     const borrowed = { ...ideas, actions: later?.ideas.actions ?? NOTHING };
     if (later !== undefined && (!later.startsWithAction || later.ideas.things.size === 0) && this.draft.has(borrowed)) return { ...task, said: borrowed };
     return this.draft.has(ideas) ? { ...task, isGuess: true } : null;
-  }
-
-  /** "The floor is 5 by 8, she wants tile": of all the tile, the one for the floor. */
-  private toldApart(task: Task, before: Clause | null): Task {
-    if (before === null || !this.draft.isTied(task.said)) return task;
-    const said = { ...task.said, things: new Set([...nounsOf(before.ideas.things), ...task.said.things]) };
-    return this.draft.has(said) && !this.draft.isTied(said) ? { ...task, said } : task;
   }
 
   /** "Replace the tub with a shower": one comes out, and the task is the other. */

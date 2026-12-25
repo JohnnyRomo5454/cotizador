@@ -189,13 +189,20 @@ export class Draft {
     return (this.find(said)[0]?.score ?? 0) >= (said.actions.size > 0 ? ENOUGH : ENOUGH_ALONE);
   }
 
-  /** Whether several items fit equally well. */
-  isTied(said: Ideas): boolean {
-    return this.find(said).length > 1;
+  /** @returns the same with what was spoken of before, when that says which of several items it is. */
+  toldApart(said: Ideas, before: readonly string[]): Ideas {
+    const tied = this.find(said);
+    if (tied.length < 2) return said;
+    const both = { ...said, things: new Set([...before, ...said.things]) };
+    const [one, another] = this.find(both);
+    return another === undefined && tied.some(({ entry }) => entry === one?.entry) ? both : said;
   }
 
   /** The items that fit best: more than one when they fit equally well. Nobody buys a bathtub by the square foot. */
-  private find(said: Ideas, isArea = false) {
+  private find(asked: Ideas, isArea = false) {
+    // Whoever paints the baseboard paints the trim.
+    const isTrim = asked.actions.has("paint") && hasAny(asked.things, AROUND_THE_ROOM);
+    const said = isTrim ? { ...asked, things: new Set([...asked.things, "trim"]) } : asked;
     const ranked = this.entries.map((each) => ({ ...each, score: score(each.ideas, said) - (isArea && each.entry.unit === "each" ? 1 : 0) }));
     const best = Math.max(ENOUGH, ...ranked.map((each) => each.score));
     return ranked.filter((each) => each.score === best);
