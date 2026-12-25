@@ -13,6 +13,7 @@ import {
   quantityToText,
   unitSchema,
   type Adjustment,
+  type Currency,
   type DraftInput,
   type Locale,
   type QuoteInput,
@@ -102,13 +103,13 @@ export type FieldError = "required" | "quantity" | "price" | "percent" | "days" 
 export type FieldErrors = Readonly<Record<string, FieldError>>;
 
 /** `undefined` when the text cannot be read. */
-export function readAdjustment(form: AdjustmentForm): Adjustment | null | undefined {
+export function readAdjustment(form: AdjustmentForm, currency: Currency): Adjustment | null | undefined {
   if (form.kind === "none") return null;
   if (form.kind === "rate") {
     const ratePpm = parsePercentText(form.value);
     return ratePpm === null ? undefined : { kind: "rate", ratePpm };
   }
-  const amountCents = parsePriceText(form.value);
+  const amountCents = parsePriceText(form.value, currency);
   return amountCents === null ? undefined : { kind: "fixed", amountCents };
 }
 
@@ -118,12 +119,12 @@ export interface ReadForm {
   readonly errors: FieldErrors;
 }
 
-export function readForm(form: QuoteForm): ReadForm {
+export function readForm(form: QuoteForm, currency: Currency): ReadForm {
   const errors: Record<string, FieldError> = {};
   const lines = form.lines.map((line) => {
     const quantityThousandths = parseQuantityText(line.quantity);
     if (quantityThousandths === null) errors[`line.${line.id}.quantity`] = "quantity";
-    const unitPriceCents = line.price.trim() === "" ? null : parsePriceText(line.price);
+    const unitPriceCents = line.price.trim() === "" ? null : parsePriceText(line.price, currency);
     if (line.price.trim() !== "" && unitPriceCents === null) errors[`line.${line.id}.price`] = "price";
     return {
       id: line.id,
@@ -137,9 +138,9 @@ export function readForm(form: QuoteForm): ReadForm {
       optional: line.optional,
     };
   });
-  const discount = readAdjustment(form.discount);
+  const discount = readAdjustment(form.discount, currency);
   if (discount === undefined) errors["discount"] = form.discount.kind === "rate" ? "percent" : "price";
-  const deposit = readAdjustment(form.deposit);
+  const deposit = readAdjustment(form.deposit, currency);
   if (deposit === undefined) errors["deposit"] = form.deposit.kind === "rate" ? "percent" : "price";
   const taxes = form.taxes.map((tax) => {
     const ratePpm = parsePercentText(tax.rate);
@@ -187,7 +188,7 @@ const nameOr = (text: string) => nameSchema.safeParse(text).data ?? "-";
  * What can be calculated and shown right now. Lines with an unreadable quantity
  * are left out, and unreadable prices count as missing.
  */
-export function readableContent(form: QuoteForm): QuoteInput {
+export function readableContent(form: QuoteForm, currency: Currency): QuoteInput {
   const lines = form.lines.flatMap((line) => {
     const quantityThousandths = parseQuantityText(line.quantity);
     if (quantityThousandths === null) return [];
@@ -197,7 +198,7 @@ export function readableContent(form: QuoteForm): QuoteInput {
         description: nameOr(line.description),
         unit: line.unit,
         quantityThousandths,
-        unitPriceCents: line.price.trim() === "" ? null : parsePriceText(line.price),
+        unitPriceCents: line.price.trim() === "" ? null : parsePriceText(line.price, currency),
         unitCostCents: line.costCents,
         quantityCheck: line.quantityCheck,
         optional: line.optional,
@@ -210,9 +211,9 @@ export function readableContent(form: QuoteForm): QuoteInput {
   });
   return {
     lines,
-    discount: readAdjustment(form.discount) ?? null,
+    discount: readAdjustment(form.discount, currency) ?? null,
     taxes,
-    deposit: readAdjustment(form.deposit) ?? null,
+    deposit: readAdjustment(form.deposit, currency) ?? null,
   };
 }
 
@@ -225,8 +226,8 @@ export interface LiveTotals {
 }
 
 /** The same calculation the server does. `null` when the amounts are too large. */
-export function liveTotals(form: QuoteForm): LiveTotals | null {
-  const input = readableContent(form);
+export function liveTotals(form: QuoteForm, currency: Currency): LiveTotals | null {
+  const input = readableContent(form, currency);
   try {
     const totals = calculateQuote(input);
     // A line that was left out would make the margin look better than it is.
@@ -240,6 +241,7 @@ export function liveTotals(form: QuoteForm): LiveTotals | null {
 export interface CompanyForm {
   readonly name: string;
   readonly locale: Locale;
+  readonly currency: Currency;
   readonly timeZone: string;
   readonly validityDays: string;
   readonly deposit: AdjustmentForm;
@@ -248,10 +250,11 @@ export interface CompanyForm {
 
 /** The numbers of the company settings, with the same rules as a quote's. */
 export function readCompanyNumbers(form: CompanyForm) {
+  const { name, locale, currency, timeZone } = form;
   const errors: Record<string, FieldError> = {};
   const validityDays = /^\d{1,3}$/.test(form.validityDays.trim()) ? Number(form.validityDays) : 0;
   if (validityDays < 1 || validityDays > 365) errors["validityDays"] = "days";
-  const deposit = readAdjustment(form.deposit);
+  const deposit = readAdjustment(form.deposit, currency);
   if (deposit === undefined) errors["deposit"] = form.deposit.kind === "rate" ? "percent" : "price";
   const taxes = form.taxes.map((tax) => {
     const ratePpm = parsePercentText(tax.rate);
@@ -259,6 +262,5 @@ export function readCompanyNumbers(form: CompanyForm) {
     if (tax.name.trim() === "") errors[`tax.${tax.id}.name`] = "required";
     return { id: tax.id, name: tax.name, ratePpm: ratePpm ?? 0 };
   });
-  const { name, locale, timeZone } = form;
-  return { input: { name, locale, timeZone, validityDays, taxes, deposit: deposit ?? null }, errors };
+  return { input: { name, locale, currency, timeZone, validityDays, taxes, deposit: deposit ?? null }, errors };
 }

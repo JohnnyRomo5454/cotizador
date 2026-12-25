@@ -33,6 +33,7 @@ Every point here is covered by automated tests; [the evidence](docs/evidence.md)
 - **Asks instead of guessing.** A quantity the notes do not give, or an item that is not on your list, is marked and blocks sending.
 - **Nothing goes out without the owner.** They see exactly what the customer will receive. Employees prepare quotes but cannot send them.
 - **Feet or meters.** A room measured in meters gets its quantity in feet when the price is by the foot, with the working shown.
+- **Your currency.** Twelve to choose from, such as Canadian dollars, Mexican pesos or euros. The quote, the email and the PDF say which one it is.
 - **Exact money.** Whole cents, with discounts, several taxes and a suggested deposit, rounded in one place.
 - **The customer answers from their phone.** No account: they tick optional items, accept with a typed or drawn name, decline with a reason or ask a question.
 - **What was sent does not change.** A change makes a new version, and an acceptance keeps the exact version, items, total, name and time.
@@ -72,9 +73,9 @@ It is the whole app, with its database, inside the browser. The link of a quote 
 
 | | |
 |---|---|
-| Already a setting | Price list, logo, taxes, deposit, how long a quote is valid, time zone, language of each quote, who is owner or employee, and the limits of the AI |
+| Already a setting | Price list, logo, taxes, deposit, how long a quote is valid, currency, time zone, language of each quote, who is owner or employee, and the limits of the AI |
 | Usually a day-one task | Importing the real price list, the domain, the email account and the AI account |
-| Needs development | Other trades' units or rules, taxes per line, payments, accounting or CRM connections, other languages or currencies |
+| Needs development | Other trades' units or rules, taxes per line, payments, accounting or CRM connections, other languages |
 
 The assistant reads the names in *your* list, so a painter and a plumber use the same app with different lists. The [client guide](docs/client-guide.md) goes from the first questions to the first real quote, and [Installing for a business](docs/install.md) has the steps on the server.
 

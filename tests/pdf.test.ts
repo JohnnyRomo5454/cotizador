@@ -1,6 +1,6 @@
 import { deflateSync } from "node:zlib";
 import { renderQuotePdf, type QuotePdf } from "@ai-quotes/adapters/pdf";
-import { customerDocument, DOCUMENT_TEXT, formatMoney, type CustomerDocumentSource } from "@ai-quotes/domain";
+import { currencyNote, currencySchema, customerDocument, DOCUMENT_TEXT, formatMoney, type CustomerDocumentSource } from "@ai-quotes/domain";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
 import { readPicture } from "../packages/adapters/src/pdf/picture.ts";
@@ -8,6 +8,7 @@ import { readPicture } from "../packages/adapters/src/pdf/picture.ts";
 const FINGERPRINT = "0123456789abcdef".repeat(4);
 const SOURCE: CustomerDocumentSource = {
   locale: "es",
+  currency: "USD",
   companyName: "Maple Harbor Renovations",
   customerName: "Iñaki Muñoz Nguyễn",
   customerAddress: "34 Elm Court\nSuite 5",
@@ -89,11 +90,11 @@ describe("the PDF of a quote", () => {
     const { totals } = printed.document;
     expect(pages.length).toBeGreaterThanOrEqual(3);
     for (const amount of [totals.subtotalCents, ...totals.taxes.map((tax) => tax.amountCents), totals.totalCents, totals.suggestedDepositCents]) {
-      expect(text).toContain(formatMoney(amount, "es"));
+      expect(text).toContain(formatMoney(amount, "es", "USD"));
     }
     for (const each of printed.document.lines) {
       expect(text).toContain(each.description);
-      expect(text).toContain(formatMoney(each.totalCents ?? -1, "es"));
+      expect(text).toContain(formatMoney(each.totalCents ?? -1, "es", "USD"));
     }
     expect(text).toContain("Iñaki Muñoz Nguyễn");
     expect(text).toContain("¿Dudas? ¡Llámanos!");
@@ -116,6 +117,16 @@ describe("the PDF of a quote", () => {
     expect(other).not.toEqual(first);
   });
 
+  it.each(currencySchema.options)("prints amounts in %s, and says which they are", async (currency) => {
+    const printed = quote({ lines: [line(1)], currency });
+    const { pages, text } = await read(await renderQuotePdf(printed));
+    expect(text).toContain(formatMoney(printed.document.totals.totalCents, "es", currency));
+    const note = currencyNote(currency, "es");
+    if (note === null) expect(text).not.toContain("Montos en");
+    else expect(text).toContain(note);
+    expectInsidePage(pages);
+  });
+
   it("says who accepted, when, and what they added", async () => {
     const lines = [line(1), line(2, { optional: true }), line(3, { optional: true })];
     const accepted = quote({ lines, locale: "en" }, ["line-3"], {
@@ -126,7 +137,7 @@ describe("the PDF of a quote", () => {
     expect(text).toContain("May 12, 2026, 3:05 PM (America/New York)");
     expect(text).toContain("not a certified signature");
     expect(text.split("\n")).toEqual(expect.arrayContaining(["Added", "Not added"]));
-    expect(text).toContain(formatMoney(accepted.document.totals.totalCents, "en"));
+    expect(text).toContain(formatMoney(accepted.document.totals.totalCents, "en", "USD"));
     const open = await read(await renderQuotePdf(quote({ lines, locale: "en" })));
     expect(open.text).toContain("Not part of the total unless they are added.");
     expect(open.text).not.toMatch(/Accepted|\nAdded/);

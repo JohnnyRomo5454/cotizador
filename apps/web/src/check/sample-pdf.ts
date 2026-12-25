@@ -12,6 +12,7 @@ export function samplePdf(): Promise<Uint8Array> {
   const document = customerDocument(
     {
       locale: "es",
+      currency: "USD",
       companyName: "Maple Harbor Renovations",
       customerName: "Íñigo Muñoz",
       customerAddress: "34 Elm Court",

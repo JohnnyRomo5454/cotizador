@@ -1,6 +1,7 @@
 /** The setup command, on the database the tests always have. `tests/postgres` runs it on a real server. */
-import { createTenantDatabase, findSignIn, listTenantIds, listUsers, migrate, openPglite, type Database } from "@ai-quotes/db";
+import { createTenantDatabase, findSignIn, getCompany, listTenantIds, listUsers, migrate, openPglite, type Database } from "@ai-quotes/db";
 import { verifyPassword } from "@ai-quotes/api";
+import { tenantIdSchema, type TenantId } from "@ai-quotes/domain";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { runSetup } from "../apps/server/src/setup.ts";
 
@@ -46,4 +47,18 @@ it("lets someone who was turned off come back with the same address, as the same
   expect(await inCompany.withTenant(tenantId, (tx) => listUsers(tx, "employee"))).toMatchObject([{ name: "Jo Again" }]);
 
   await expect(setup("third password", "add-user", "--role", "owner", "--owner", "Jo", "--email", "jo@example.test")).rejects.toThrow("already signs in");
+});
+
+it("quotes in US dollars unless another currency is asked for", async () => {
+  const company = (currency: string[]) =>
+    setup("first password", "create-company", "--name", "Other", "--time-zone", "America/Toronto", "--owner", "Al", "--email", "al@example.test", ...currency);
+  const currencyOf = (tenantId: TenantId | undefined) => {
+    if (tenantId === undefined) throw new Error("There is no company.");
+    return createTenantDatabase(database).withTenant(tenantId, async (tx) => (await getCompany(tx)).currency);
+  };
+  const [first] = await listTenantIds(database);
+  expect(await currencyOf(first)).toBe("USD");
+  await expect(company(["--currency", "XYZ"])).rejects.toThrow("--currency");
+  const id = /[0-9a-f-]{36}/.exec(await company(["--currency", "cad"]))?.[0];
+  expect(await currencyOf(tenantIdSchema.parse(id))).toBe("CAD");
 });

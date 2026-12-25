@@ -5,6 +5,7 @@ import {
   formatInstant,
   formatMoney,
   signatureSchema,
+  type Currency,
   type CustomerDocument,
   type Locale,
   type Signature,
@@ -177,6 +178,7 @@ function Offer({ api, quote, onAnswer }: { api: CustomerApi; quote: Quote; onAns
           api={api}
           chosen={choice.chosen}
           total={choice.updating ? null : document.totals.totalCents}
+          currency={document.currency}
           choiceError={choice.error}
           settle={settle}
           onRefresh={choice.refresh}
@@ -246,13 +248,14 @@ interface AcceptProps {
   readonly chosen: string[];
   /** `null` while it is being calculated. */
   readonly total: number | null;
+  readonly currency: Currency;
   readonly choiceError: string | null;
   readonly settle: Settle;
   readonly onRefresh: () => void;
   readonly onDecline: () => void;
 }
 
-function Accept({ api, chosen, total, choiceError, settle, onRefresh, onDecline }: AcceptProps) {
+function Accept({ api, chosen, total, currency, choiceError, settle, onRefresh, onDecline }: AcceptProps) {
   const { t, locale } = useTexts();
   const c = t.customerPage;
   const [how, setHow] = useState<"write" | "draw">("write");
@@ -341,7 +344,7 @@ function Accept({ api, chosen, total, choiceError, settle, onRefresh, onDecline 
       <ErrorNote code={error ?? choiceError} />
       <div className="actions">
         <button type="submit" className="primary" disabled={busy || total === null}>
-          {total === null ? c.updating : c.accept(formatMoney(total, locale))}
+          {total === null ? c.updating : c.accept(formatMoney(total, locale, currency))}
         </button>
         <button type="button" disabled={busy} onClick={onDecline}>
           {c.decline}

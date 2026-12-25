@@ -70,9 +70,13 @@ export interface AttachmentView {
   byteSize: number;
   createdAt: string;
 }
-export interface SignedIn {
-  token: string;
+/** Who is in, and what every screen needs to know of their company. */
+export interface Identity {
   user: User;
+  company: Pick<Company, "name" | "currency">;
+}
+export interface SignedIn extends Identity {
+  token: string;
 }
 type Readable = Extract<ImportPlan, { ok: true }>;
 export type ImportPreview = Pick<Readable, "rows" | "counts" | "ignoredColumns">;
@@ -165,7 +169,7 @@ export function createApi(send: Send, token: () => string | null, onSignedOut: (
   return {
     signIn: (role: Role) => json<SignedIn>("POST", "/session/demo", { role }),
     signInWithPassword: (email: string, password: string) => json<SignedIn>("POST", "/session", { email, password }),
-    session: () => get<{ user: User }>("/session"),
+    session: () => get<Identity>("/session"),
     signOut: () => none("DELETE", "/session"),
 
     company: async () => (await get<{ company: CompanyView }>("/company")).company,

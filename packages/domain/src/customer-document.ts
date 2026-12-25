@@ -1,11 +1,13 @@
 import { calculateQuote, type QuoteTotals } from "./pricing.ts";
 import { isIncluded, type Adjustment, type Tax, type Unit } from "./quote-input.ts";
+import type { Currency } from "./currency.ts";
 import type { Locale } from "./records.ts";
 
 /** What the customer may see of a quote. It has no field for costs, margin or private notes. */
 export interface CustomerDocument {
   /** The language it is written in. */
   readonly locale: Locale;
+  readonly currency: Currency;
   readonly companyName: string;
   readonly customerName: string;
   readonly customerAddress: string;
@@ -35,6 +37,7 @@ export interface CustomerDocument {
 
 export interface CustomerDocumentSource {
   readonly locale: Locale;
+  readonly currency: Currency;
   readonly companyName: string;
   readonly customerName: string;
   readonly customerAddress: string;
@@ -97,6 +100,7 @@ export function customerDocument(
   const { lines: lineTotals, issues: _issues, ...totals } = calculateQuote(input, chosenLineIds);
   return {
     locale: source.locale,
+    currency: source.currency,
     companyName: source.companyName,
     customerName: source.customerName,
     customerAddress: source.customerAddress,

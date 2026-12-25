@@ -87,10 +87,38 @@ export function repositorySuite(engine: string, openDatabase: () => Promise<Data
       it("saves settings and refuses a save based on old ones", async () => {
         const company = await setUpCompany(db);
         const next = { ...COMPANY, name: "Renamed", deposit: { kind: "fixed", amountCents: 5 } } as const;
-        expect(await company.run((tx) => updateCompany(tx, 1, next))).toEqual({ ...next, revision: 2, logo: null });
+        expect(await company.run((tx) => updateCompany(tx, 1, next))).toEqual({ ...next, revision: 2, logo: null, hasQuotes: false });
         await expect(company.run((tx) => updateCompany(tx, 1, COMPANY))).rejects.toMatchObject({
           code: "changed_by_someone_else",
         });
+      });
+
+      it("changes the currency only before the first quote, and reads prices in it", async () => {
+        const company = await setUpCompany(db);
+        const canadian = { ...COMPANY, currency: "CAD" } as const;
+        expect(await company.run((tx) => updateCompany(tx, 1, canadian))).toMatchObject({ currency: "CAD", hasQuotes: false });
+        const csv = "name,unit,price\nSand,sq ft,CA$3.50\nWax,sq ft,US$3.50";
+        expect(await company.run((tx) => planPriceImport(tx, csv))).toMatchObject({ counts: { create: 1, error: 1 } });
+
+        await startQuote(company);
+        await expect(company.run((tx) => updateCompany(tx, 2, COMPANY))).rejects.toMatchObject({ code: "currency_in_use" });
+        await expect(company.run((tx) => updateCompany(tx, 1, COMPANY))).rejects.toMatchObject({ code: "changed_by_someone_else" });
+        const renamed = await company.run((tx) => updateCompany(tx, 2, { ...canadian, name: "Renamed" }));
+        expect(renamed).toMatchObject({ name: "Renamed", currency: "CAD", hasQuotes: true });
+      });
+
+      it("never has a quote in one currency and the company in another, even at the same moment", async () => {
+        for (let round = 0; round < 5; round += 1) {
+          const company = await setUpCompany(db);
+          const [changed, started] = await Promise.allSettled([
+            company.run((tx) => updateCompany(tx, 1, { ...COMPANY, currency: "EUR" })),
+            readyQuote(company),
+          ]);
+          if (started.status === "rejected") throw started.reason;
+          const sent = await change(company, started.value.id, "send");
+          expect(sent.sentParties?.currency).toBe(changed.status === "fulfilled" ? "EUR" : "USD");
+          expect((await company.run(getCompany)).currency).toBe(sent.sentParties?.currency);
+        }
       });
 
       it("finds a session until it expires, is closed or its user leaves", async () => {

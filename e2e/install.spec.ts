@@ -45,6 +45,13 @@ test("a real install: sign in, quote, send, accept, with nothing of the demo", a
   await expect(page.getByRole("heading", { level: 1, name: "Quotes" })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "About this demo" })).toHaveCount(0);
 
+  // The currency can be chosen until there is a quote.
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByLabel("Currency").selectOption({ label: "Canadian dollars (CAD)" });
+  await page.getByRole("button", { name: "Save company settings" }).click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Quotes" }).click();
+
   await page.getByRole("button", { name: "New quote" }).click();
   await page.getByLabel("What is the job?").fill("Roof repair");
   await page.getByText("New customer").click();
@@ -71,6 +78,7 @@ test("a real install: sign in, quote, send, accept, with nothing of the demo", a
   await customer.goto(link);
   await expect(customer.getByRole("heading", { level: 1, name: "Quote #1 · Test Roofing" })).toBeVisible();
   await expect(customer.getByText("Demo", { exact: false })).toHaveCount(0);
+  await expect(customer.getByText("Amounts in Canadian dollars (CAD).")).toBeVisible();
   await customer.getByLabel("Your full name").fill("Ana Núñez");
   await customer.getByRole("button", { name: "Accept for $100.00" }).click();
   await expect(customer.getByTestId("quote-state")).toHaveAttribute("data-state", "accepted");
@@ -81,6 +89,9 @@ test("a real install: sign in, quote, send, accept, with nothing of the demo", a
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: /Quote #1/ })).toBeVisible();
   await expect(page.getByText(/^Accepted .* · Ana Núñez$/)).toBeVisible();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByLabel("Currency")).toBeDisabled();
+  await expect(page.getByLabel("Currency")).toHaveValue("CAD");
   expect(customerProblems).toEqual([]);
   expect(problems).toEqual([]);
   expect(databaseDownloaded).toBe(false);

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { MAX_IMPORT_ROWS, parsePriceText, readPriceCsv } from "../src/index.ts";
+import { MAX_IMPORT_ROWS, parsePriceText, readPriceCsv, type Currency } from "../src/index.ts";
 
 function rows(csv: string) {
-  const result = readPriceCsv(csv);
+  const result = readPriceCsv(csv, "USD");
   if (!result.ok) throw new Error(`Unexpected file error: ${result.error.code}`);
   return result.rows;
 }
@@ -27,14 +27,29 @@ describe("parsePriceText", () => {
     ["0", 0],
     ["90071992547409.91", Number.MAX_SAFE_INTEGER],
   ])("reads %s", (text, cents) => {
-    expect(parsePriceText(text)).toBe(cents);
+    expect(parsePriceText(text, "USD")).toBe(cents);
   });
+
+  it.each<[string, Currency]>([
+    ["US$ 1,234.50", "USD"], ["1234.50 usd", "USD"], ["$1,234.50", "CAD"], ["CA$1,234.50", "CAD"], ["1,234.50 $", "CAD"],
+    ["€1.234,50", "EUR"], ["1.234,50 €", "EUR"], ["EUR 1234.50", "EUR"], ["£1,234.50", "GBP"], ["MXN 1,234.50", "MXN"],
+    ["RD$1,234.50", "DOP"], ["Q1,234.50", "GTQ"], ["S/ 1,234.50", "PEN"], ["S/. 1,234.50", "PEN"],
+  ])("reads %s in %s", (text, currency) => {
+    expect(parsePriceText(text, currency)).toBe(123_450);
+  });
+
+  it.each<[string, Currency]>([["$5", "EUR"], ["€5", "GBP"], ["CA$5", "USD"], ["US$5", "CAD"], ["MXN 5", "COP"], ["$ $5", "USD"], ["$.50", "USD"], ["S/.50", "PEN"], ["€", "EUR"]])(
+    "does not take %s for an amount in %s",
+    (text, currency) => {
+      expect(parsePriceText(text, currency)).toBeNull();
+    },
+  );
 
   it.each([
     "", "abc", "N/A", "-5", "(5)", "1.234", "9.999", "1,23,456", "12,345,6", "1 200", "1e3",
     "12.", ".5", "$", "€5", "٣", "Infinity", "90071992547409.92",
   ])("refuses %j instead of guessing", (text) => {
-    expect(parsePriceText(text)).toBeNull();
+    expect(parsePriceText(text, "USD")).toBeNull();
   });
 });
 
@@ -84,7 +99,7 @@ describe("readPriceCsv", () => {
       { code: "too_many_rows", limit: MAX_IMPORT_ROWS },
     ],
   ])("explains a file it cannot use (case %#)", (csv, error) => {
-    expect(readPriceCsv(csv)).toEqual({ ok: false, error });
+    expect(readPriceCsv(csv, "USD")).toEqual({ ok: false, error });
   });
 
   it.each([
@@ -118,7 +133,7 @@ describe("readPriceCsv", () => {
   });
 
   it("lists the columns it ignores", () => {
-    expect(readPriceCsv("name,unit,price,Supplier\nA,ea,1,Acme")).toMatchObject({
+    expect(readPriceCsv("name,unit,price,Supplier\nA,ea,1,Acme", "USD")).toMatchObject({
       ok: true,
       ignoredColumns: ["Supplier"],
     });

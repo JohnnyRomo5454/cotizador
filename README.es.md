@@ -33,6 +33,7 @@ Cada punto está cubierto por pruebas automáticas; [las evidencias](docs/eviden
 - **Pregunta en vez de adivinar.** Una cantidad que las notas no dan, o algo que no está en tu lista, queda marcado y bloquea el envío.
 - **Nada sale sin el dueño.** Ve exactamente lo que recibirá el cliente. Los empleados preparan cotizaciones, pero no las envían.
 - **Pies o metros.** Un cuarto medido en metros sale en pies cuando el precio es por pie, con la cuenta a la vista.
+- **Tu moneda.** Doce para elegir, como dólares canadienses, pesos mexicanos o euros. La cotización, el correo y el PDF dicen cuál es.
 - **Dinero exacto.** Centavos enteros, con descuentos, varios impuestos y un anticipo sugerido, redondeados en un solo lugar.
 - **El cliente responde desde su teléfono.** Sin cuenta: marca partidas opcionales, acepta con su nombre escrito o dibujado, rechaza con un motivo o hace una pregunta.
 - **Lo enviado no cambia.** Un cambio crea una versión nueva, y la aceptación guarda la versión exacta, las partidas, el total, el nombre y la hora.
@@ -72,9 +73,9 @@ Es la app completa, con su base de datos, dentro del navegador. El enlace de una
 
 | | |
 |---|---|
-| Ya es un ajuste | Lista de precios, logo, impuestos, anticipo, vigencia, zona horaria, idioma de cada cotización, quién es dueño o empleado y los límites de la IA |
+| Ya es un ajuste | Lista de precios, logo, impuestos, anticipo, vigencia, moneda, zona horaria, idioma de cada cotización, quién es dueño o empleado y los límites de la IA |
 | Suele ser tarea del primer día | Importar la lista de precios real, el dominio, la cuenta de correo y la cuenta de IA |
-| Necesita desarrollo | Unidades o reglas de otros oficios, impuestos por línea, pagos, conexión con contabilidad o CRM, otros idiomas o monedas |
+| Necesita desarrollo | Unidades o reglas de otros oficios, impuestos por línea, pagos, conexión con contabilidad o CRM, otros idiomas |
 
 El asistente lee los nombres de *tu* lista, así que un pintor y un plomero usan la misma app con listas distintas. La [guía de cliente](docs/client-guide.es.md) va de las primeras preguntas a la primera cotización real, y [Installing for a business](docs/install.md) tiene los pasos del servidor (en inglés).
 

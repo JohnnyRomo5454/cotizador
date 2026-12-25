@@ -4,6 +4,8 @@ export type DataErrorCode =
   | "not_found"
   /** Someone else saved first. Reload and try again. */
   | "changed_by_someone_else"
+  /** There are quotes in the currency the company has, and amounts are never converted. */
+  | "currency_in_use"
   /** An active price item with that name and unit exists. */
   | "duplicate_price_item"
   | "customer_archived"

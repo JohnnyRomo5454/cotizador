@@ -1,3 +1,5 @@
+import { currencySymbol, type Currency } from "./currency.ts";
+
 /**
  * Reads what a person types for quantities and rates.
  *
@@ -56,15 +58,17 @@ export function percentToText(ppm: number): string {
   return trimZeros(decimalText(ppm, 4));
 }
 
-/** United States conventions in both languages: `$1,234.50`. */
+/** United States conventions in both languages: `1,234.50`. */
 const INTL_LOCALE = { en: "en-US", es: "es-US" } as const;
 type FormatLocale = keyof typeof INTL_LOCALE;
 
 // The exact decimal text goes to `Intl`, so no amount passes through a float.
-export function formatMoney(cents: number, locale: FormatLocale): string {
-  return new Intl.NumberFormat(INTL_LOCALE[locale], { style: "currency", currency: "USD" }).format(
-    decimalText(cents, 2),
-  );
+export function formatMoney(cents: number, locale: FormatLocale, currency: Currency): string {
+  const amount = new Intl.NumberFormat(INTL_LOCALE[locale], {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(decimalText(Math.abs(cents), 2));
+  return `${cents < 0 ? "-" : ""}${currencySymbol(currency)}${amount}`;
 }
 
 /** Small costs, in millionths of a dollar, such as one use of the assistant. */

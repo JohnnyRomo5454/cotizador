@@ -18,7 +18,7 @@ import { DELIVERY } from "./support.ts";
 
 const FIRST = tenantIdSchema.parse("aa000000-0000-4000-8000-000000000001");
 const SECOND = tenantIdSchema.parse("aa000000-0000-4000-8000-000000000002");
-const COMPANY: CompanyInput = { name: "First", locale: "en", timeZone: "America/Chicago", validityDays: 30, taxes: [], deposit: null };
+const COMPANY: CompanyInput = { name: "First", locale: "en", currency: "USD", timeZone: "America/Chicago", validityDays: 30, taxes: [], deposit: null };
 const OWNER = "bb000000-0000-4000-8000-000000000001";
 const EMPLOYEE = "bb000000-0000-4000-8000-000000000002";
 const OTHER = "bb000000-0000-4000-8000-000000000003";

@@ -1,6 +1,7 @@
 import {
   adjustmentSchema,
   companyInputSchema,
+  currencySchema,
   localeSchema,
   roleSchema,
   taxSchema,
@@ -17,6 +18,9 @@ import { integerColumn, parseRow, parseRows, timestampColumn } from "./rows.ts";
 const companySchema = z.object({
   name: z.string(),
   locale: localeSchema,
+  currency: currencySchema,
+  /** The currency can be chosen until the first quote. */
+  hasQuotes: z.boolean(),
   timeZone: z.string(),
   validityDays: integerColumn,
   taxes: z.array(taxSchema),
@@ -27,7 +31,7 @@ const companySchema = z.object({
 });
 export type Company = z.infer<typeof companySchema>;
 
-const COMPANY_COLUMNS = `name, locale, time_zone AS "timeZone", validity_days AS "validityDays",
+const COMPANY_COLUMNS = `name, locale, currency, next_quote_number > 1 AS "hasQuotes", time_zone AS "timeZone", validity_days AS "validityDays",
   taxes, deposit, revision, CASE WHEN logo_type IS NOT NULL THEN
     jsonb_build_object('key', coalesce(logo_key, tenant_id || '/logo'), 'type', logo_type) END AS logo`;
 
@@ -39,14 +43,15 @@ function companyValues(input: CompanyInput): unknown[] {
     input.validityDays,
     JSON.stringify(input.taxes),
     input.deposit === null ? null : JSON.stringify(input.deposit),
+    input.currency,
   ];
 }
 
 /** Creates the company of this transaction. Returns false when it already exists. */
 export async function createCompany(tx: TenantTransaction, input: CompanyInput): Promise<boolean> {
   const rows = await tx.query(
-    `INSERT INTO company (name, locale, time_zone, validity_days, taxes, deposit)
-     VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb)
+    `INSERT INTO company (name, locale, time_zone, validity_days, taxes, deposit, currency)
+     VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7)
      ON CONFLICT DO NOTHING RETURNING tenant_id`,
     companyValues(companyInputSchema.parse(input)),
   );
@@ -57,6 +62,7 @@ export async function getCompany(tx: TenantTransaction): Promise<Company> {
   return parseRow(companySchema, await tx.query(`SELECT ${COMPANY_COLUMNS} FROM company`));
 }
 
+/** @throws {DataError} `currency_in_use` or `changed_by_someone_else`. */
 export async function updateCompany(
   tx: TenantTransaction,
   revision: number,
@@ -64,11 +70,14 @@ export async function updateCompany(
 ): Promise<Company> {
   const rows = await tx.query(
     `UPDATE company SET name = $1, locale = $2, time_zone = $3, validity_days = $4,
-       taxes = $5::jsonb, deposit = $6::jsonb, revision = revision + 1
-     WHERE revision = $7 RETURNING ${COMPANY_COLUMNS}`,
+       taxes = $5::jsonb, deposit = $6::jsonb, currency = $7, revision = revision + 1
+     WHERE revision = $8 AND (currency = $7 OR next_quote_number = 1) RETURNING ${COMPANY_COLUMNS}`,
     [...companyValues(companyInputSchema.parse(input)), revision],
   );
-  if (rows.length === 0) throw new DataError("changed_by_someone_else");
+  if (rows.length === 0) {
+    const company = await getCompany(tx);
+    throw new DataError(company.revision === revision ? "currency_in_use" : "changed_by_someone_else");
+  }
   return parseRow(companySchema, rows);
 }
 

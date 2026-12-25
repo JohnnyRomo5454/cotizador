@@ -1,4 +1,4 @@
-import { createSession, deleteSession, findSignIn, getCompany, getUser, listUsers, type User } from "@ai-quotes/db";
+import { createSession, deleteSession, findSignIn, getCompany, getUser, listUsers, type TenantTransaction, type User } from "@ai-quotes/db";
 import { lineTextSchema, roleSchema, type TenantId } from "@ai-quotes/domain";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -27,6 +27,12 @@ const passwordBody = z.strictObject({
   password: z.string().min(1).max(MAX_PASSWORD_LENGTH),
 });
 
+/** Who is in, and what every screen needs to know of their company. */
+async function who(tx: TenantTransaction, user: User) {
+  const { name, currency } = await getCompany(tx);
+  return { user, company: { name, currency } };
+}
+
 export function sessionRoutes(deps: AppDependencies) {
   const routes = new Hono<AppEnv>();
   const byAddress = new AttemptLimit(deps.now);
@@ -40,11 +46,11 @@ export function sessionRoutes(deps: AppDependencies) {
     const expiresAt = new Date(now.getTime() + SESSION_HOURS * 3_600_000);
     const userId = await find();
     if (userId === undefined) throw new ApiError(404, "not_found", "We could not find that.");
-    const user: User = await deps.database.withTenant(tenantId, async (tx) => {
+    const signedIn = await deps.database.withTenant(tenantId, async (tx) => {
       await createSession(tx, { tokenHash, userId, expiresAt }, now);
-      return getUser(tx, userId);
+      return who(tx, await getUser(tx, userId));
     });
-    return c.json({ token, expiresAt, user }, 201);
+    return c.json({ token, expiresAt, ...signedIn }, 201);
   }
 
   /** How this install lets people in, for the first screen. */
@@ -86,8 +92,7 @@ export function sessionRoutes(deps: AppDependencies) {
   });
 
   routes.get("/", signedIn(deps), async (c) => {
-    const { name } = await inCompany(deps, c, getCompany);
-    return c.json({ user: c.get("session").user, company: { name } });
+    return c.json(await inCompany(deps, c, (tx) => who(tx, c.get("session").user)));
   });
 
   routes.delete("/", signedIn(deps), async (c) => {

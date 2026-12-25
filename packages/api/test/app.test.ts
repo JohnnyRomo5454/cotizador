@@ -145,7 +145,7 @@ const draft = (customerId: string, lines: unknown[] = []) => ({
   customerId, title: "Job", notes: "", privateNotes: "", validityDays: 30, discount: null, taxes: [], deposit: null, lines,
 });
 const COMPANY = {
-  name: "Maple Harbor Renovations", locale: "es", timeZone: "America/Chicago", validityDays: 15, taxes: [], deposit: null,
+  name: "Maple Harbor Renovations", locale: "es", currency: "USD", timeZone: "America/Chicago", validityDays: 15, taxes: [], deposit: null,
 };
 
 interface RouteCase {

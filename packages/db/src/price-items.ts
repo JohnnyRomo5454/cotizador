@@ -10,6 +10,7 @@ import {
   type PriceItemInput,
 } from "@ai-quotes/domain";
 import { z } from "zod";
+import { getCompany } from "./companies.ts";
 import type { TenantTransaction } from "./database.ts";
 import { DataError } from "./errors.ts";
 import { integerColumn, matchesAllWords, parseRow, parseRows, type Page, type PageRequest } from "./rows.ts";
@@ -191,7 +192,7 @@ function isSame(existing: PriceItem, item: PriceItemInput): boolean {
 
 /** Works out what importing a file would do. Changes nothing. */
 export async function planPriceImport(tx: TenantTransaction, csv: string): Promise<ImportPlan> {
-  const file = readPriceCsv(csv);
+  const file = readPriceCsv(csv, (await getCompany(tx)).currency);
   if (!file.ok) return file;
   const active = parseRows(
     priceItemSchema,

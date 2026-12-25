@@ -87,13 +87,13 @@ export function Show({ t, locale }: { t: Dictionary; locale: Locale }) {
                 {t.show.lines[index]?.[0]}
                 <small>{t.show.lines[index]?.[1]}</small>
               </span>
-              <b>{formatMoney(cents, locale)}</b>
+              <b>{formatMoney(cents, locale, "USD")}</b>
             </li>
           ))}
         </ul>
         <p className={`show-total ${shownStep > 3 ? "on" : ""}`}>
           <span>{t.show.total}</span>
-          <b>{formatMoney(TOTAL, locale)}</b>
+          <b>{formatMoney(TOTAL, locale, "USD")}</b>
         </p>
         <div className={`show-sign ${shownStep > 4 ? "on" : ""}`}>
           <svg viewBox="0 0 220 60">

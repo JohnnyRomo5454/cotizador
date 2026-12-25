@@ -24,15 +24,15 @@ const line = (changes: Partial<QuoteForm["lines"][number]>) =>
 
 describe("readForm", () => {
   it("turns fields into integers", () => {
-    const { draft, errors } = readForm(form());
+    const { draft, errors } = readForm(form(), "USD");
     expect(errors).toEqual({});
     expect(draft?.lines[0]).toMatchObject({ quantityThousandths: 10_000, unitPriceCents: 250 });
     expect(draft?.deposit).toEqual({ kind: "rate", ratePpm: 300_000 });
   });
 
   it("treats an empty price as no price, not as zero", () => {
-    expect(readForm(form({ lines: line({ price: " " }) })).draft?.lines[0]?.unitPriceCents).toBeNull();
-    expect(readForm(form({ lines: line({ price: "0" }) })).draft?.lines[0]?.unitPriceCents).toBe(0);
+    expect(readForm(form({ lines: line({ price: " " }) }), "USD").draft?.lines[0]?.unitPriceCents).toBeNull();
+    expect(readForm(form({ lines: line({ price: "0" }) }), "USD").draft?.lines[0]?.unitPriceCents).toBe(0);
   });
 
   it("names the field that is wrong and saves nothing", () => {
@@ -43,7 +43,7 @@ describe("readForm", () => {
       discount: { kind: "rate", value: "200" },
       taxes: [{ id: "t", name: "", rate: "" }],
     });
-    expect(readForm(wrong)).toEqual({
+    expect(readForm(wrong, "USD")).toEqual({
       draft: null,
       errors: {
         title: "required",
@@ -61,22 +61,22 @@ describe("readForm", () => {
 
 describe("liveTotals", () => {
   it("adds up what can be read", () => {
-    const result = liveTotals(form());
+    const result = liveTotals(form(), "USD");
     expect(result?.totals.totalCents).toBe(2_750);
     expect(result?.margin?.marginCents).toBe(1_500);
   });
 
   it("keeps adding while a name is still empty", () => {
-    const result = liveTotals(form({ lines: line({ description: "" }), taxes: [{ id: "t", name: "", rate: "10" }] }));
+    const result = liveTotals(form({ lines: line({ description: "" }), taxes: [{ id: "t", name: "", rate: "10" }] }), "USD");
     expect(result?.totals.totalCents).toBe(2_750);
   });
 
   it("shows no margin when a line cannot be read", () => {
-    expect(liveTotals(form({ lines: line({ quantity: "" }) }))?.margin).toBeNull();
+    expect(liveTotals(form({ lines: line({ quantity: "" }) }), "USD")?.margin).toBeNull();
   });
 
   it("says so when the amounts are too large", () => {
-    expect(liveTotals(form({ lines: line({ quantity: "9999999999", price: "99999999999" }) }))).toBeNull();
+    expect(liveTotals(form({ lines: line({ quantity: "9999999999", price: "99999999999" }) }), "USD")).toBeNull();
   });
 });
 
@@ -91,7 +91,7 @@ describe("DraftSaver", () => {
     let finish: (error?: string) => void = () => undefined;
     const saver = new DraftSaver({
       revision: 1,
-      saved: JSON.stringify(readForm(form()).draft),
+      saved: JSON.stringify(readForm(form(), "USD").draft),
       delayMs: 500,
       store: (value) => {
         backup = value;
@@ -111,7 +111,7 @@ describe("DraftSaver", () => {
     });
     const type = (title: string) => {
       const next = form({ title });
-      saver.update(next, readForm(next).draft);
+      saver.update(next, readForm(next, "USD").draft);
     };
     return {
       saver,
@@ -192,7 +192,7 @@ describe("DraftSaver", () => {
 });
 
 describe("decideStart", () => {
-  const draftOf = (value: QuoteForm) => JSON.stringify(readForm(value).draft);
+  const draftOf = (value: QuoteForm) => JSON.stringify(readForm(value, "USD").draft);
   const server = { revision: 3, draft: draftOf(form()) };
   const mine = form({ title: "Mine" });
 

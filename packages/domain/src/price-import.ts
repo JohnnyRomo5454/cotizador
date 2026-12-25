@@ -1,5 +1,6 @@
 import { parseCsv } from "./csv.ts";
 import { priceItemInputSchema, priceItemKey, type PriceItemInput } from "./price-item.ts";
+import type { Currency } from "./currency.ts";
 import { parsePriceText } from "./price-text.ts";
 import type { Unit } from "./quote-input.ts";
 import { searchKey } from "./text.ts";
@@ -93,6 +94,7 @@ function readHeader(cells: readonly string[]) {
 function readRow(
   cells: readonly string[],
   positions: ReadonlyMap<ImportColumn, number>,
+  currency: Currency,
 ): PriceItemInput | ImportCellError[] {
   const errors: ImportCellError[] = [];
   const cell = (column: ImportColumn) => (cells[positions.get(column) ?? -1] ?? "").trim();
@@ -102,7 +104,7 @@ function readRow(
       if (column === "price") errors.push({ code: "required", column });
       return null;
     }
-    const cents = parsePriceText(text);
+    const cents = parsePriceText(text, currency);
     if (cents === null) {
       errors.push({ code: text.startsWith("=") ? "formula" : "invalid_price", column });
     }
@@ -141,7 +143,7 @@ function readRow(
 }
 
 /** Reads a price list from CSV and explains every row it cannot use. Changes nothing. */
-export function readPriceCsv(source: string): PriceImport {
+export function readPriceCsv(source: string, currency: Currency): PriceImport {
   const csv = parseCsv(source);
   if (!csv.ok) return { ok: false, error: { code: "unclosed_quote", line: csv.line } };
   const [header, ...records] = csv.records;
@@ -167,7 +169,7 @@ export function readPriceCsv(source: string): PriceImport {
     if (cells.slice(header.cells.length).some((cell) => cell.trim() !== "")) {
       return failed([{ code: "too_many_cells", column: null }]);
     }
-    const result = readRow(cells, positions);
+    const result = readRow(cells, positions, currency);
     if (Array.isArray(result)) return failed(result);
     const key = priceItemKey(result);
     if (seen.has(key)) return failed([{ code: "repeated_in_file", column: "name" }]);

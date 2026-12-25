@@ -14,7 +14,8 @@ export function fingerprintText(source: CustomerDocumentSource, logo: string | n
   const adjustment = (value: CustomerDocumentSource["discount"]) =>
     value === null ? null : value.kind === "rate" ? ["rate", value.ratePpm] : ["fixed", value.amountCents];
   return JSON.stringify([
-    "ai-quotes/quote/1",
+    // Quotes in dollars keep the first format, from before there were other currencies.
+    ...(source.currency === "USD" ? ["ai-quotes/quote/1"] : ["ai-quotes/quote/2", source.currency]),
     source.locale,
     source.companyName,
     logo,

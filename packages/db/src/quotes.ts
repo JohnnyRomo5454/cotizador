@@ -3,6 +3,7 @@ import {
   calculateMargin,
   calculateQuote,
   calendarDateIn,
+  currencySchema,
   customerDocument,
   draftInputSchema,
   fingerprintText,
@@ -71,6 +72,8 @@ const sentPartiesSchema = z.object({
   customerEmail: z.string().nullable(),
   customerPhone: z.string().nullable(),
   customerAddress: z.string(),
+  /** What was sent before there were others is in US dollars. */
+  currency: currencySchema.default("USD"),
   /** Where "today" was measured. */
   timeZone: z.string().default("UTC"),
   /** The picture stays the one that was sent, even if the company changes its logo. */
@@ -442,6 +445,7 @@ export function customerSource(quote: Quote): CustomerDocumentSource {
   if (sentAt === null || sentParties === null) throw new DataError("quote_not_sent");
   return {
     locale: quote.locale,
+    currency: sentParties.currency,
     companyName: sentParties.companyName,
     customerName: sentParties.customerName,
     customerAddress: sentParties.customerAddress,
@@ -514,6 +518,7 @@ async function applyChange(
       customerEmail: customer.email,
       customerPhone: customer.phone,
       customerAddress: customer.address,
+      currency: company.currency,
       timeZone: company.timeZone,
       logo: company.logo,
     };

@@ -16,7 +16,7 @@ import { companyInputSchema, lineTextSchema, roleSchema, tenantIdSchema, type Te
 import { z } from "zod";
 
 export const USAGE = `Usage:
-  create-company --name "…" --time-zone America/Chicago [--locale en|es] --owner "…" --email …
+  create-company --name "…" --time-zone America/Chicago [--locale en|es] [--currency USD] --owner "…" --email …
   add-user       --role owner|employee --owner "…" --email … [--company <id>]
   set-password   --email … [--company <id>]
   turn-off       --email … [--company <id>]
@@ -42,6 +42,7 @@ const OPTIONS = {
   name: { type: "string" },
   "time-zone": { type: "string" },
   locale: { type: "string" },
+  currency: { type: "string" },
   owner: { type: "string" },
   email: { type: "string" },
   role: { type: "string" },
@@ -101,12 +102,13 @@ export async function runSetup(args: readonly string[], context: SetupContext): 
       {
         name: values.name,
         locale: values.locale ?? "en",
+        currency: values.currency?.toUpperCase() ?? "USD",
         timeZone: values["time-zone"],
         validityDays: 30,
         taxes: [],
         deposit: null,
       },
-      "--name, --time-zone or --locale",
+      "--name, --time-zone, --locale or --currency",
     );
     const [address, name, hash] = [email(), personName(), await passwordHash()];
     const tenantId = tenantIdSchema.parse(context.newId());

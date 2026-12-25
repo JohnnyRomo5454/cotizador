@@ -1,7 +1,9 @@
 import { memoryFileStorage, type OutgoingMail } from "@ai-quotes/adapters";
 import { queueMail,
+  createCompany,
   createSession,
   createTenantDatabase,
+  createUser,
   DEMO_TENANT_ID,
   getQuote,
   listHistory,
@@ -12,7 +14,7 @@ import { queueMail,
   type Database,
   type TenantDatabase,
 } from "@ai-quotes/db";
-import { tenantIdSchema } from "@ai-quotes/domain";
+import { tenantIdSchema, type CompanyInput } from "@ai-quotes/domain";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createApp, runDueWork, type AppDependencies, type QuoteNotice } from "../src/index.ts";
@@ -22,6 +24,9 @@ import { DELIVERY } from "./support.ts";
 const OTHER_COMPANY = tenantIdSchema.parse("de300000-0000-4000-8000-000000000002");
 const START = new Date("2026-05-10T15:00:00Z");
 const DAY = 86_400_000;
+const COMPANY: CompanyInput = {
+  name: "Azulejos del Sur", locale: "es", currency: "USD", timeZone: "America/Mexico_City", validityDays: 30, taxes: [], deposit: null,
+};
 const SIGNATURE = [[[10, 10], [200, 90], [350, 20]]];
 
 let counter = 0;
@@ -163,6 +168,31 @@ beforeEach(async () => {
   const signIn = async (role: string) => String((await call("", "POST", "/session/demo", { role })).json["token"]);
   session = await signIn("owner");
   employee = await signIn("employee");
+});
+
+describe("a company that quotes in another currency", () => {
+  it("says which one in the link, the email and the PDF, and keeps it", async () => {
+    const tenantId = tenantIdSchema.parse(newId());
+    const userId = newId();
+    session = createToken(tenantId, deps.randomBytes);
+    const tokenHash = await hashToken(session);
+    await database.withTenant(tenantId, async (tx) => {
+      await createCompany(tx, { ...COMPANY, currency: "MXN" });
+      await createUser(tx, { id: userId, name: "Dueña", role: "owner" });
+      await createSession(tx, { tokenHash, userId, expiresAt: new Date(START.getTime() + DAY) }, START);
+    });
+    expect((await call(session, "GET", "/session")).json["company"]).toEqual({ name: COMPANY.name, currency: "MXN" });
+
+    const { token } = await send({ email: true, locale: "es" });
+    expect((await call(token, "GET", "/public/quote")).json["quote"]).toMatchObject({ document: { currency: "MXN" } });
+    expect(outbox[0]?.text).toContain("Total: $110.00\nMontos en pesos mexicanos (MXN).\n");
+    expect((await call(token, "POST", "/public/quote/pdf", { chosenLineIds: [] })).status).toBe(200);
+    expect((await accept(token)).status).toBe(200);
+
+    const change = await call(session, "PUT", "/company", { revision: 1, company: { ...COMPANY, currency: "USD" } });
+    expect([change.status, change.code]).toEqual([409, "currency_in_use"]);
+    expect(unexpected).toEqual([]);
+  });
 });
 
 describe("the link", () => {

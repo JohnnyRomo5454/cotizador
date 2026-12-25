@@ -1,4 +1,4 @@
-import { companyInputSchema, DOCUMENT_TEXT, formatMicros, localeSchema, percentToText } from "@ai-quotes/domain";
+import { companyInputSchema, currencyName, currencySchema, DOCUMENT_TEXT, formatMicros, localeSchema, percentToText } from "@ai-quotes/domain";
 import { useState, type SyntheticEvent } from "react";
 import type { CompanyView } from "../api.ts";
 import { useApp } from "../context.ts";
@@ -74,10 +74,11 @@ export function Settings() {
 }
 
 function CompanyForm({ company, onSaved }: { company: CompanyView; onSaved: () => void }) {
-  const { api, t } = useApp();
+  const { api, t, locale, setCurrency } = useApp();
   const [form, setForm] = useState<CompanyFields>(() => ({
     name: company.name,
     locale: company.locale,
+    currency: company.currency,
     timeZone: company.timeZone,
     validityDays: String(company.validityDays),
     deposit: adjustmentForm(company.deposit),
@@ -104,6 +105,7 @@ function CompanyForm({ company, onSaved }: { company: CompanyView; onSaved: () =
     run(async () => {
       const saved = await api.saveCompany(revision, parsed.data);
       setRevision(saved.revision);
+      setCurrency(saved.currency);
       setDone(true);
       onSaved();
     });
@@ -129,6 +131,16 @@ function CompanyForm({ company, onSaved }: { company: CompanyView; onSaved: () =
         }}
         options={LANGUAGES}
       />
+      <SelectField
+        label={t.settings.currency}
+        value={form.currency}
+        disabled={company.hasQuotes}
+        onValue={(value) => {
+          change({ currency: currencySchema.parse(value) });
+        }}
+        options={currencySchema.options.map((option) => [option, currencyName(option, locale)] as const)}
+      />
+      <p className="hint">{company.hasQuotes ? t.settings.currencyFixed : t.settings.currencyOnce}</p>
       <SelectField
         label={t.settings.timeZone}
         value={form.timeZone}

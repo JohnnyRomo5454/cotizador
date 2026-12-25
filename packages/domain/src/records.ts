@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { quantityThousandthsSchema, centsSchema } from "./amounts.ts";
+import { currencySchema } from "./currency.ts";
 import { adjustmentSchema, hasUniqueIds, quantityCheckSchema, taxSchema, unitSchema } from "./quote-input.ts";
 import { lineTextSchema, longTextSchema } from "./text.ts";
 import { isKnownTimeZone, validityDaysSchema } from "./validity.ts";
@@ -18,6 +19,8 @@ const taxesSchema = z.array(taxSchema).max(10).refine(hasUniqueIds, "Tax ids mus
 export const companyInputSchema = z.strictObject({
   name: lineTextSchema(200),
   locale: localeSchema,
+  /** Chosen before the first quote: amounts are never converted. */
+  currency: currencySchema,
   timeZone: z.string().max(100).refine(isKnownTimeZone, "Unknown time zone."),
   validityDays: validityDaysSchema,
   taxes: taxesSchema,

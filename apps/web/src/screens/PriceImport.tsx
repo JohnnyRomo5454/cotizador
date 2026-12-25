@@ -1,7 +1,6 @@
-import { formatMoney } from "@ai-quotes/domain";
 import { useRef, useState } from "react";
 import type { ImportPreview } from "../api.ts";
-import { useApp } from "../context.ts";
+import { useApp, useMoney } from "../context.ts";
 import { ErrorNote, Field, FileButton, PageHeader } from "../ui/components.tsx";
 import { useAction } from "../ui/hooks.ts";
 import { readTextFile } from "../text-file.ts";
@@ -15,6 +14,7 @@ const SAMPLES = {
 
 export function PriceImport() {
   const { api, t, locale, user } = useApp();
+  const money = useMoney();
   const [csv, setCsv] = useState("");
   // What is in the box now, for answers that arrive after it changed.
   const latest = useRef("");
@@ -124,7 +124,7 @@ export function PriceImport() {
                 <span className="row-end">
                   {row.item !== null && (
                     <span className="money">
-                      {formatMoney(row.item.unitPriceCents, locale)} / {t.units[row.item.unit]}
+                      {money(row.item.unitPriceCents)} / {t.units[row.item.unit]}
                     </span>
                   )}
                   <span className={`badge ${row.action}`}>{t.import.actions[row.action]}</span>

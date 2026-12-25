@@ -1,4 +1,4 @@
-import { formatCalendarDate, formatMoney, type CustomerDocument, type Locale } from "@ai-quotes/domain";
+import { currencyNote, formatCalendarDate, formatMoney, type CustomerDocument, type Locale } from "@ai-quotes/domain";
 
 interface MailContent {
   readonly document: CustomerDocument;
@@ -49,11 +49,13 @@ function letter(document: CustomerDocument, paragraphs: readonly string[]): stri
 }
 
 function offer({ document, url }: MailContent, opening: string): string {
-  const { locale, title, totals, validUntil, lines } = document;
+  const { locale, currency, title, totals, validUntil, lines } = document;
   const t = TEXT[locale];
+  const note = currencyNote(currency, locale);
   const facts = [
     title,
-    t.total(formatMoney(totals.totalCents, locale)),
+    t.total(formatMoney(totals.totalCents, locale, currency)),
+    ...(note === null ? [] : [note]),
     ...(lines.some((line) => line.optional) ? [t.options] : []),
     ...(validUntil === null ? [] : [t.validUntil(formatCalendarDate(validUntil, locale))]),
   ];

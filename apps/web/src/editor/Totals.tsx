@@ -1,5 +1,5 @@
-import { formatMoney, formatPercent } from "@ai-quotes/domain";
-import { useApp } from "../context.ts";
+import { formatPercent } from "@ai-quotes/domain";
+import { useApp, useMoney } from "../context.ts";
 import { MAX_SHOWN_ISSUES } from "./form.ts";
 import type { LineForm, LiveTotals, TaxForm } from "./form.ts";
 
@@ -11,7 +11,7 @@ interface Props {
 
 export function Totals({ live, lines, taxes }: Props) {
   const { t, locale, user } = useApp();
-  const money = (cents: number) => formatMoney(cents, locale);
+  const money = useMoney();
   if (live === null) {
     return (
       <p className="notice danger" role="alert">

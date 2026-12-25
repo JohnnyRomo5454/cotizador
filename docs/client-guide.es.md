@@ -12,7 +12,7 @@
 | ¿Quién cotiza y quién puede ver costos y márgenes? | Dueños y empleados |
 | ¿Quieres enviar correos desde tu dominio? | La cuenta de Resend |
 | ¿Cotizas en inglés, español o los dos? | El idioma de cada cotización |
-| ¿En qué moneda? | Hoy la app escribe dólares de Estados Unidos. Ver abajo |
+| ¿En qué moneda? | La de la empresa. Se elige antes de la primera cotización, porque los montos nunca se convierten |
 
 ## 2. De lo que pide a dónde va
 
@@ -23,7 +23,8 @@
 | Otras palabras en los correos | Un texto | `packages/api/src/mail-text.ts` |
 | Otras palabras en la cotización o el PDF | Un texto | `packages/domain/src/document-text.ts` |
 | Otra unidad, como yardas cúbicas | Desarrollo pequeño | `unitSchema` en `packages/domain`, sus nombres en los dos idiomas y una migración |
-| Otra moneda | Desarrollo pequeño | `formatMoney` en `packages/domain` y un ajuste de la empresa |
+| Otra moneda | Un ajuste, antes de la primera cotización | La app, o `--currency` al [instalarla](install.md) |
+| Una moneda que no está entre las doce | Una línea, si tiene dos decimales | `packages/domain/src/currency.ts` |
 | Enterarse cuando aceptan: CRM, chat, factura | Una conexión | `onQuoteEvent` en `apps/server/src/install.ts` |
 | Otro servicio de correo u otro modelo de IA | Un adaptador | `packages/adapters`, `packages/ai` |
 | Impuestos por línea, pagos, contabilidad | Un proyecto propio | Se planea aparte |

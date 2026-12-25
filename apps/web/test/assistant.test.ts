@@ -41,15 +41,15 @@ describe("putting a draft in the quote", () => {
       { description: "Hang a swing", price: "", costCents: null },
     ]);
     const form = quote(lines);
-    expect(readForm(form).draft?.lines[1]).toMatchObject({ reason: "You wrote it.", quantityThousandths: 1_000 });
-    expect(liveTotals(form)?.totals.issues).toEqual([{ code: "line_without_price", lineId: lines[2]?.id }]);
+    expect(readForm(form, "USD").draft?.lines[1]).toMatchObject({ reason: "You wrote it.", quantityThousandths: 1_000 });
+    expect(liveTotals(form, "USD")?.totals.issues).toEqual([{ code: "line_without_price", lineId: lines[2]?.id }]);
   });
 
   it("marks work that was already in the quote, listed or not", () => {
     const present = [mine({ priceItemId: TOILET, description: "Toilet, renamed" }), mine({ description: "hang a  SWING" })];
     const { lines } = placeDraft(present, { lines: [proposed(), unlisted("Hang a swing"), unlisted("Other")] }, NOTHING_PLACED, 500);
     expect(lines.map((line) => line.quantityCheck)).toEqual([null, null, "repeated", "repeated", null]);
-    expect(liveTotals(quote(lines))?.totals.issues).toContainEqual({ code: "quantity_to_confirm", lineId: lines[2]?.id });
+    expect(liveTotals(quote(lines), "USD")?.totals.issues).toContainEqual({ code: "quantity_to_confirm", lineId: lines[2]?.id });
   });
 
   it("replaces an earlier draft but keeps the lines the contractor worked on", () => {

@@ -415,6 +415,13 @@ export const migrations: readonly Migration[] = [
       CREATE UNIQUE INDEX user_email ON "user" (tenant_id, email);
     `,
   },
+  {
+    id: "0006_currency",
+    sql: `
+      -- Until now every company quoted in US dollars.
+      ALTER TABLE company ADD COLUMN currency text NOT NULL DEFAULT 'USD' CHECK (currency ~ '^[A-Z]{3}$');
+    `,
+  },
 ];
 
 const appliedRowsSchema = z.array(z.object({ id: z.string() }));

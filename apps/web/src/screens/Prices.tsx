@@ -1,14 +1,15 @@
-import { centsToText, formatMoney, parsePriceText, priceItemInputSchema, unitSchema } from "@ai-quotes/domain";
+import { centsToText, parsePriceText, priceItemInputSchema, unitSchema } from "@ai-quotes/domain";
 import { useState, type SyntheticEvent } from "react";
 import type { PriceItemView } from "../api.ts";
-import { useApp } from "../context.ts";
+import { useApp, useMoney } from "../context.ts";
 import { Dialog, EditableRow, Empty, ErrorNote, Loaded, PageHeader, SelectField, TextField } from "../ui/components.tsx";
 import { useAction, useDebounced, usePages } from "../ui/hooks.ts";
 
 const PAGE = 50;
 
 export function Prices() {
-  const { api, t, locale, user } = useApp();
+  const { api, t, user } = useApp();
+  const money = useMoney();
   const owner = user.role === "owner";
   const [search, setSearch] = useState("");
   const [archived, setArchived] = useState(false);
@@ -88,11 +89,11 @@ export function Prices() {
                             </span>
                             <span className="row-end">
                               <span className="money">
-                                {formatMoney(item.unitPriceCents, locale)} / {t.units[item.unit]}
+                                {money(item.unitPriceCents)} / {t.units[item.unit]}
                               </span>
                               {item.unitCostCents !== undefined && item.unitCostCents !== null && (
                                 <span className="hint">
-                                  {t.prices.cost}: {formatMoney(item.unitCostCents, locale)}
+                                  {t.prices.cost}: {money(item.unitCostCents)}
                                 </span>
                               )}
                             </span>
@@ -128,7 +129,7 @@ export function Prices() {
 }
 
 function PriceDialog({ item, onClose, onSaved }: { item: PriceItemView | null; onClose: () => void; onSaved: () => void }) {
-  const { api, t } = useApp();
+  const { api, t, currency } = useApp();
   const [form, setForm] = useState({
     name: item?.name ?? "",
     description: item?.description ?? "",
@@ -139,8 +140,8 @@ function PriceDialog({ item, onClose, onSaved }: { item: PriceItemView | null; o
   });
   const [tried, setTried] = useState(false);
   const { busy, error, run } = useAction();
-  const price = parsePriceText(form.price);
-  const cost = form.cost.trim() === "" ? null : parsePriceText(form.cost);
+  const price = parsePriceText(form.price, currency);
+  const cost = form.cost.trim() === "" ? null : parsePriceText(form.cost, currency);
   const badCost = form.cost.trim() !== "" && cost === null;
   const parsed = priceItemInputSchema.safeParse({
     name: form.name,

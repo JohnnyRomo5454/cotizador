@@ -1,6 +1,6 @@
-import { formatMeasure, formatMoney, parsePriceText, parseQuantityText, unitSchema, type Unit } from "@ai-quotes/domain";
+import { formatMeasure, parsePriceText, parseQuantityText, unitSchema, type Unit } from "@ai-quotes/domain";
 import { memo, useEffect, useRef, useState } from "react";
-import { useApp } from "../context.ts";
+import { useApp, useMoney } from "../context.ts";
 import { CheckField, SelectField, TextField } from "../ui/components.tsx";
 import type { LineForm } from "./form.ts";
 
@@ -23,7 +23,8 @@ interface Props {
  * itself when something is left to do. Memoized so typing stays quick with hundreds of lines.
  */
 export const LineRow = memo(function LineRow(props: Props) {
-  const { t, locale } = useApp();
+  const { t, locale, currency } = useApp();
+  const money = useMoney();
   const { line, onChange } = props;
   const root = useRef<HTMLLIElement>(null);
   const hasError = (props.descriptionError ?? props.quantityError ?? props.priceError) !== undefined;
@@ -39,7 +40,7 @@ export const LineRow = memo(function LineRow(props: Props) {
     input?.select();
   }, [props.focusQuantity, props.focusDescription]);
   const quantity = parseQuantityText(line.quantity);
-  const unitPrice = parsePriceText(line.price);
+  const unitPrice = parsePriceText(line.price, currency);
   const name = line.description.trim() === "" ? t.editor.lineNumber(props.position) : line.description;
   return (
     <li className={isOpen ? "line open" : "line"} ref={root}>
@@ -53,9 +54,9 @@ export const LineRow = memo(function LineRow(props: Props) {
         }}
       >
         <strong>{name}</strong>
-        <b className="money">{props.totalCents === null ? "" : formatMoney(props.totalCents, locale)}</b>
+        <b className="money">{props.totalCents === null ? "" : money(props.totalCents)}</b>
         <span className="hint">
-          {t.editor.lineSummary(quantity === null ? `${line.quantity} ${t.units[line.unit]}` : formatMeasure(quantity, line.unit, locale), unitPrice === null ? null : formatMoney(unitPrice, locale))}
+          {t.editor.lineSummary(quantity === null ? `${line.quantity} ${t.units[line.unit]}` : formatMeasure(quantity, line.unit, locale), unitPrice === null ? null : money(unitPrice))}
           {line.optional && `, ${t.editor.optionalShort}`}
         </span>
       </button>
@@ -104,7 +105,7 @@ export const LineRow = memo(function LineRow(props: Props) {
         <div className="line-end">
           <span className="hint">{t.editor.lineTotal}</span>
           <output className="money">
-            {props.totalCents === null ? "—" : formatMoney(props.totalCents, locale)}
+            {props.totalCents === null ? "—" : money(props.totalCents)}
           </output>
           <button
             type="button"

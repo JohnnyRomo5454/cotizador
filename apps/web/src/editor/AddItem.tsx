@@ -1,13 +1,13 @@
-import { formatMoney } from "@ai-quotes/domain";
 import { useRef, useState } from "react";
 import type { PriceItemView } from "../api.ts";
-import { useApp } from "../context.ts";
+import { useApp, useMoney } from "../context.ts";
 import { ErrorNote, TextField } from "../ui/components.tsx";
 import { useDebounced, useResource } from "../ui/hooks.ts";
 
 /** Searches the price list and adds what is picked. Enter adds the first match. */
 export function AddItem({ onAdd, onCustom }: { onAdd: (item: PriceItemView) => void; onCustom: () => void }) {
-  const { api, t, locale } = useApp();
+  const { api, t } = useApp();
+  const money = useMoney();
   const [search, setSearch] = useState("");
   const words = useDebounced(search, 150);
   const box = useRef<HTMLDivElement>(null);
@@ -60,7 +60,7 @@ export function AddItem({ onAdd, onCustom }: { onAdd: (item: PriceItemView) => v
                 >
                   <span>{item.name}</span>
                   <span className="hint money">
-                    {formatMoney(item.unitPriceCents, locale)} / {t.units[item.unit]}
+                    {money(item.unitPriceCents)} / {t.units[item.unit]}
                   </span>
                 </button>
               </li>

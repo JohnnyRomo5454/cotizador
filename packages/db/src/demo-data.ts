@@ -4,6 +4,7 @@ import type { CompanyInput, CustomerInput, QuoteEventType, Unit } from "@ai-quot
 export const DEMO_COMPANY: CompanyInput = {
   name: "Maple Harbor Renovations",
   locale: "en",
+  currency: "USD",
   timeZone: "America/Chicago",
   validityDays: 30,
   taxes: [{ id: "sales-tax", name: "Sales tax", ratePpm: 82_500 }],

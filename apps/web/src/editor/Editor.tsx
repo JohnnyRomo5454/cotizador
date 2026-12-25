@@ -1,8 +1,8 @@
-import { centsToText, customerDocument, formatMoney, localeSchema, type CustomerDocument } from "@ai-quotes/domain";
+import { centsToText, customerDocument, localeSchema, type Currency, type CustomerDocument } from "@ai-quotes/domain";
 import type { ProposedDraft } from "@ai-quotes/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { codeOf, type PriceItemView } from "../api.ts";
-import { useApp } from "../context.ts";
+import { useApp, useMoney } from "../context.ts";
 import { readStored, writeStored } from "../preferences.ts";
 import { CustomerPicker } from "../screens/CustomerPicker.tsx";
 import { SendQuote } from "../screens/SendQuote.tsx";
@@ -34,8 +34,8 @@ const LANGUAGES = [
 /** Per person: what the owner left unsaved, costs included, is not opened by an employee. */
 const backupKey = (userId: string, quoteId: string) => `ai-quotes.draft.${userId}.${quoteId}`;
 
-const draftText = (form: QuoteForm): string | null => {
-  const { draft } = readForm(form);
+const draftText = (form: QuoteForm, currency: Currency): string | null => {
+  const { draft } = readForm(form, currency);
   return draft === null ? null : JSON.stringify(draft);
 };
 
@@ -49,10 +49,13 @@ interface EditorProps {
 export function Editor({ data, onReload, onSent }: EditorProps) {
   const { user } = useApp();
   const [opening] = useState(() => {
+    const { currency } = data.company;
     const serverForm = formFromQuote(data.quote);
-    const saved = draftText(serverForm) ?? "";
+    const saved = draftText(serverForm, currency) ?? "";
     const backup = readStored(backupKey(user.id, data.quote.id), backupSchema);
-    const start = decideStart(backup, { revision: data.quote.revision, draft: saved }, draftText);
+    const start = decideStart(backup, { revision: data.quote.revision, draft: saved }, (form) =>
+      draftText(form, currency),
+    );
     return { serverForm, saved, start };
   });
   if (opening.start.kind === "ask") {
@@ -105,7 +108,8 @@ interface DraftProps extends EditorProps {
 }
 
 function Draft({ data, initial, saved, onReload, onSent }: DraftProps) {
-  const { api, t, locale, user } = useApp();
+  const { api, t, user } = useApp();
+  const money = useMoney();
   const { quote, company } = data;
   const [form, setForm] = useState(initial);
   const [status, setStatus] = useState<SaveStatus>("saved");
@@ -128,13 +132,14 @@ function Draft({ data, initial, saved, onReload, onSent }: DraftProps) {
         codeOf,
       }),
   );
-  const { draft, errors } = readForm(form);
-  const live = liveTotals(form);
+  const { currency } = company;
+  const { draft, errors } = readForm(form, currency);
+  const live = liveTotals(form, currency);
   const isReady = draft !== null && live?.totals.issues.length === 0;
 
   useEffect(() => {
-    saver.update(form, readForm(form).draft);
-  }, [saver, form]);
+    saver.update(form, readForm(form, currency).draft);
+  }, [saver, form, currency]);
   // Leaving the screen sends what is waiting instead of dropping it.
   useEffect(
     () => () => {
@@ -402,7 +407,7 @@ function Draft({ data, initial, saved, onReload, onSent }: DraftProps) {
                 return (
                   <li key={line.id} className={cents === null ? "open" : undefined}>
                     <span>{line.description}</span>
-                    <b className="money">{cents === null ? "" : formatMoney(cents, locale)}</b>
+                    <b className="money">{cents === null ? "" : money(cents)}</b>
                   </li>
                 );
               })}
@@ -441,7 +446,7 @@ function Draft({ data, initial, saved, onReload, onSent }: DraftProps) {
       {live !== null && (
         <div className="total-bar">
           <span>
-            {t.editor.total} <strong className="money">{formatMoney(live.totals.totalCents, locale)}</strong>
+            {t.editor.total} <strong className="money">{money(live.totals.totalCents)}</strong>
           </span>
           <button
             type="button"
@@ -512,11 +517,12 @@ function Draft({ data, initial, saved, onReload, onSent }: DraftProps) {
 
 /** What the customer would see of what is on screen now, saved or not. */
 function preview(form: QuoteForm, { quote, company }: QuoteData, customer: QuoteData["customer"]): CustomerDocument {
-  const content = readableContent(form);
+  const content = readableContent(form, company.currency);
   const days = Number(form.validityDays);
   return customerDocument({
     ...content,
     locale: form.locale ?? quote.locale,
+    currency: company.currency,
     sentOn: null,
     companyName: company.name,
     customerName: customer.name,

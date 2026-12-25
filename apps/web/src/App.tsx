@@ -1,8 +1,7 @@
-import { roleSchema, type Locale } from "@ai-quotes/domain";
-import type { User } from "@ai-quotes/db";
+import { roleSchema, type Currency, type Locale } from "@ai-quotes/domain";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
-import { ApiFailure, createApi, type Api, type SignedIn } from "./api.ts";
+import { ApiFailure, createApi, type Api, type Identity, type SignedIn } from "./api.ts";
 import { backendKind, startBackend, type Backend, type Send } from "./backend.ts";
 import { AppContext, TextContext, useApp } from "./context.ts";
 import { isDemoUntouched, markDemoUsed, resetDemo } from "./demo-storage.ts";
@@ -36,7 +35,7 @@ export function App() {
   const [failed, setFailed] = useState(false);
   const session = useRef<Stored | null>(readStored(SESSION_KEY, sessionSchema));
   // Without a session there is nothing to check, so the first screen need not wait for the backend.
-  const [user, setUser] = useState<User | null | undefined>(() => (session.current === null ? null : undefined));
+  const [identity, setIdentity] = useState<Identity | null | undefined>(() => (session.current === null ? null : undefined));
   const [locale, setLocale] = useState<Locale>(initialLocale);
   const [theme, setTheme] = useState(initialTheme);
   const [tour, setTour] = useState<number | null>(null);
@@ -64,7 +63,7 @@ export function App() {
         () => {
           session.current = null;
           writeStored(SESSION_KEY, null);
-          setUser(null);
+          setIdentity(null);
           setTour(null);
         },
       ),
@@ -75,9 +74,7 @@ export function App() {
   useEffect(() => {
     if (api === null || session.current === null) return;
     api.session().then(
-      ({ user: found }) => {
-        setUser(found);
-      },
+      setIdentity,
       (error: unknown) => {
         // An expired session was already cleared. Anything else is a real failure.
         if (!(error instanceof ApiFailure && error.status === 401)) setFailed(true);
@@ -121,17 +118,17 @@ export function App() {
     return <PublicQuote key={route.token} send={backend.send} token={route.token} fallbackLocale={locale} local={local} />;
   }
   // A real install has to say how people get in before the first screen can be drawn.
-  if (user === undefined || (backend === null && !local)) return loading;
+  if (identity === undefined || (backend === null && !local)) return loading;
 
   const enterWith = async (request: (client: Api) => Promise<SignedIn>) => {
     const signedIn = await request(client((await start()).send));
     session.current = { token: signedIn.token, role: signedIn.user.role };
     writeStored(SESSION_KEY, session.current);
     if (local) markDemoUsed();
-    setUser(signedIn.user);
+    setIdentity(signedIn);
   };
 
-  if (user === null) {
+  if (identity === null) {
     return (
       <Entry
         t={t}
@@ -171,12 +168,31 @@ export function App() {
       writeStored(SESSION_KEY, null);
       navigate("/");
       setTour(null);
-      setUser(null);
+      setIdentity(null);
     });
+  };
+  const { user, company } = identity;
+  const setCurrency = (currency: Currency) => {
+    setIdentity({ user, company: { ...company, currency } });
   };
 
   return (
-    <AppContext value={{ api, user, t, locale, theme, setLocale, setTheme, signOut, demo: backend.demo, local }}>
+    <AppContext
+      value={{
+        api,
+        user,
+        t,
+        locale,
+        currency: company.currency,
+        theme,
+        setLocale,
+        setCurrency,
+        setTheme,
+        signOut,
+        demo: backend.demo,
+        local,
+      }}
+    >
       <TextContext value={{ t, locale }}>
         <Shell route={route} forgets={backend.forgets} tour={tour} setTour={setTour} />
       </TextContext>

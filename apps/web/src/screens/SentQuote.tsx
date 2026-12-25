@@ -31,6 +31,7 @@ export function SentQuote({ data, freshLink, onReload }: Props) {
   const document = customerDocument(
     {
       ...quote,
+      currency: parties?.currency ?? company.currency,
       companyName: parties?.companyName ?? company.name,
       customerName: parties?.customerName ?? customer.name,
       customerAddress: parties?.customerAddress ?? customer.address,

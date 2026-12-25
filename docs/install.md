@@ -59,6 +59,8 @@ docker compose exec -e SETUP_PASSWORD app node apps/server/src/setup-cli.ts \
   --owner "Your Name" --email you@example.test
 ```
 
+It quotes in US dollars. Add `--currency CAD`, `MXN`, `EUR` or [another](../packages/domain/src/currency.ts) to use a different one; the owner can also change it in Settings until the first quote.
+
 | Command | What it does |
 |---|---|
 | `add-user --role employee --owner "Name" --email …` | Adds a person. `--role owner` or `employee` |

@@ -1,5 +1,5 @@
 import type { User } from "@ai-quotes/db";
-import type { Locale } from "@ai-quotes/domain";
+import { formatMoney, type Currency, type Locale } from "@ai-quotes/domain";
 import { createContext, useContext } from "react";
 import type { Api } from "./api.ts";
 import type { Dictionary } from "./i18n/index.ts";
@@ -10,8 +10,11 @@ export interface AppState {
   readonly user: User;
   readonly t: Dictionary;
   readonly locale: Locale;
+  /** What the company quotes in. */
+  readonly currency: Currency;
   readonly theme: Theme;
   readonly setLocale: (locale: Locale) => void;
+  readonly setCurrency: (currency: Currency) => void;
   readonly setTheme: (theme: Theme) => void;
   readonly signOut: () => void;
   /** Sample data that anyone may enter. */
@@ -35,4 +38,10 @@ export function useApp(): AppState {
   const state = useContext(AppContext);
   if (state === null) throw new Error("useApp needs the app context.");
   return state;
+}
+
+/** Writes amounts of the company, such as `$1,234.50`. */
+export function useMoney(): (cents: number) => string {
+  const { locale, currency } = useApp();
+  return (cents) => formatMoney(cents, locale, currency);
 }

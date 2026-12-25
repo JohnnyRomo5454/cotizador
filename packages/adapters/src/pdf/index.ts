@@ -1,4 +1,5 @@
 import {
+  currencyNote,
   DOCUMENT_TEXT,
   formatCalendarDate,
   formatInstant,
@@ -60,9 +61,9 @@ interface Fonts {
 function layOut(pages: Pages, quote: QuotePdf, { regular, bold }: Fonts, logo: PdfPicture | null): void {
   const { document, acceptance } = quote;
   const hasChoice = acceptance !== null || document.lines.some((line) => line.optional && line.included);
-  const { locale, totals } = document;
+  const { locale, currency, totals } = document;
   const t = DOCUMENT_TEXT[locale];
-  const money = (cents: number) => formatMoney(cents, locale);
+  const money = (cents: number) => formatMoney(cents, locale, currency);
   const body: TextStyle = { font: regular, size: 10 };
   const strong: TextStyle = { font: bold, size: 10 };
   const small: TextStyle = { font: regular, size: 9, color: SOFT };
@@ -179,7 +180,9 @@ function layOut(pages: Pages, quote: QuotePdf, { regular, bold }: Fonts, logo: P
     const width = right - sumLeft - style.font.width(value, style.size) - GAP;
     return { value, isTotal, style, lines: style.font.wrap(label, style.size, width) };
   });
-  const sumHeight = printed.reduce((total, { style, lines }) => total + lines.length * lineHeight(style.size) + 4, 16);
+  const note = currencyNote(currency, locale);
+  const noteHeight = note === null ? 0 : lineHeight(small.size) + 4;
+  const sumHeight = printed.reduce((total, { style, lines }) => total + lines.length * lineHeight(style.size) + 4, 16 + noteHeight);
   pages.reserve(sumHeight);
   pages.y += 8;
   for (const { value, isTotal, style, lines } of printed) {
@@ -191,6 +194,10 @@ function layOut(pages: Pages, quote: QuotePdf, { regular, bold }: Fonts, logo: P
       pages.y += lineHeight(style.size);
     }
     pages.y += isTotal ? 4 : 2;
+  }
+  if (note !== null) {
+    pages.text(note, right, pages.y + 4, { ...small, align: "right" });
+    pages.y += noteHeight;
   }
 
   if (document.notes !== "") {

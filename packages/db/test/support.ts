@@ -31,6 +31,7 @@ export function newId(): string {
 export const COMPANY: CompanyInput = {
   name: "Test Renovations",
   locale: "en",
+  currency: "USD",
   timeZone: "America/New_York",
   validityDays: 30,
   taxes: [{ id: "t", name: "Tax", ratePpm: 100_000 }],

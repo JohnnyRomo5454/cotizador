@@ -202,6 +202,22 @@ export function answersSuite(engine: string, openDatabase: () => Promise<Databas
       });
     });
 
+    it("sends in the currency of the company, and what was sent in dollars stays readable", async () => {
+      const company = await setUpCompany(db);
+      await company.run((tx) => updateCompany(tx, 1, { ...COMPANY, currency: "MXN" }));
+      const sent = await sentQuote(company);
+      const quote = await company.run((tx) => getQuote(tx, sent.id));
+      expect(customerSource(quote).currency).toBe("MXN");
+      expect(await fingerprintOf(quote)).toBe(quote.fingerprint);
+
+      // Before there were other currencies, nothing said that it was in dollars.
+      const other = await setUpCompany(db);
+      const { sentParties, ...inDollars } = await sentQuote(other);
+      if (sentParties === null) throw new Error("The quote was not sent.");
+      expect(await fingerprintOf({ ...inDollars, sentParties: { ...sentParties, currency: "USD" } })).toBe(inDollars.fingerprint);
+      expect(await fingerprintOf({ ...inDollars, sentParties: { ...sentParties, currency: "CAD" } })).not.toBe(inDollars.fingerprint);
+    });
+
     it("declines with a reason, once, and not after accepting", async () => {
       const company = await setUpCompany(db);
       const sent = await sentQuote(company);

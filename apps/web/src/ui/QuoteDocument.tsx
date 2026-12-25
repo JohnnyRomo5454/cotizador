@@ -1,6 +1,7 @@
 import {
   DOCUMENT_TEXT,
   formatCalendarDate,
+  currencyNote,
   formatMoney,
   formatPercent,
   formatMeasure,
@@ -26,10 +27,11 @@ interface Props {
 
 /** The quote as the customer reads it, in the language of the quote. */
 export function QuoteDocument({ quote, logoUrl, headingLevel, isAccepted = false, choice }: Props) {
-  const { locale, totals } = quote;
+  const { locale, currency, totals } = quote;
   const Heading = headingLevel === 2 ? "h2" : "h3";
   const d = DOCUMENT_TEXT[locale];
-  const money = (cents: number) => formatMoney(cents, locale);
+  const money = (cents: number) => formatMoney(cents, locale, currency);
+  const note = currencyNote(currency, locale);
   const fixed = quote.lines.filter((line) => !line.optional);
   const optional = quote.lines.filter((line) => line.optional);
 
@@ -143,6 +145,7 @@ export function QuoteDocument({ quote, logoUrl, headingLevel, isAccepted = false
           </div>
         )}
       </dl>
+      {note !== null && <p className="hint">{note}</p>}
       {quote.notes !== "" && (
         <>
           <Heading>{d.notes}</Heading>

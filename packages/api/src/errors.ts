@@ -35,6 +35,7 @@ export function invalidInput(error: z.ZodError): ApiError {
 const DATA_ERRORS: Readonly<Record<DataErrorCode, readonly [ErrorStatus, string]>> = {
   not_found: [404, "We could not find that."],
   changed_by_someone_else: [409, "Someone else changed this. Reload to see the latest version."],
+  currency_in_use: [409, "The currency is chosen before the first quote, because amounts are not converted."],
   duplicate_price_item: [409, "Your price list already has an item with that name and unit."],
   customer_archived: [409, "This customer is archived. Restore the customer first."],
   price_item_archived: [409, "One of the price list items is archived. Restore it or choose another."],

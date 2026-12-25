@@ -1,7 +1,7 @@
-import { calendarDateIn, formatCalendarDate, formatMoney, isPastValidity, type QuoteStatus } from "@ai-quotes/domain";
+import { calendarDateIn, formatCalendarDate, isPastValidity, type QuoteStatus } from "@ai-quotes/domain";
 import { useState } from "react";
 import type { QuoteListItem } from "../api.ts";
-import { useApp } from "../context.ts";
+import { useApp, useMoney } from "../context.ts";
 import { Empty, Loaded, PageHeader, SelectField, TextField } from "../ui/components.tsx";
 import { useDebounced, usePages, useResource } from "../ui/hooks.ts";
 import { NewQuote } from "./NewQuote.tsx";
@@ -10,7 +10,8 @@ const PAGE = 20;
 const STATUSES = ["draft", "sent", "viewed", "accepted", "declined", "expired"] as const;
 
 export function Quotes() {
-  const { api, t, locale } = useApp();
+  const { api, t } = useApp();
+  const money = useMoney();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<QuoteStatus | "">("");
   const [creating, setCreating] = useState(false);
@@ -54,7 +55,7 @@ export function Quotes() {
               // As wide as its share of the money
               <div className={`stat ${name}`} key={name} style={{ flexGrow: Math.max(1, cents) }}>
                 <dt>{t.home[name]}</dt>
-                <dd className="money">{formatMoney(cents, locale)}</dd>
+                <dd className="money">{money(cents)}</dd>
                 <dd className="hint">{t.home.quoteCount(count)}</dd>
               </div>
             ))}
@@ -114,6 +115,7 @@ const REACHED: Record<QuoteStatus, number> = { draft: 1, sent: 2, viewed: 3, acc
 
 function QuoteRow({ quote, today }: { quote: QuoteListItem; today: string | undefined }) {
   const { t, locale } = useApp();
+  const money = useMoney();
   const open = quote.status === "sent" || quote.status === "viewed";
   const past = open && quote.validUntil !== null && today !== undefined && isPastValidity(quote.validUntil, today);
   return (
@@ -132,7 +134,7 @@ function QuoteRow({ quote, today }: { quote: QuoteListItem; today: string | unde
           ))}
         </span>
         <span className="row-end">
-          <span className="money">{formatMoney(quote.totalCents, locale)}</span>
+          <span className="money">{money(quote.totalCents)}</span>
           {quote.openQuestions > 0 && <span className="badge question">{t.home.openQuestions(quote.openQuestions)}</span>}
           <span className={`badge ${past ? "expired" : quote.status}`}>
             {past ? t.home.pastDate : t.status[quote.status]}

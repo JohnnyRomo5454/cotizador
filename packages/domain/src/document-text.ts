@@ -1,3 +1,4 @@
+import { currencyName, type Currency } from "./currency.ts";
 import { formatQuantity } from "./number-text.ts";
 import type { Unit } from "./quote-input.ts";
 import type { Locale } from "./records.ts";
@@ -23,6 +24,7 @@ interface DocumentText {
   readonly discount: string;
   readonly total: string;
   readonly deposit: string;
+  readonly amountsIn: (currency: string) => string;
   readonly notes: string;
   readonly sentOn: (date: string) => string;
   readonly validUntil: (date: string) => string;
@@ -58,6 +60,7 @@ export const DOCUMENT_TEXT: Readonly<Record<Locale, DocumentText>> = {
     discount: "Discount",
     total: "Total",
     deposit: "Deposit to start",
+    amountsIn: (currency) => `Amounts in ${currency}.`,
     notes: "Notes",
     sentOn: (date) => `Sent on ${date}`,
     validUntil: (date) => `Valid until ${date}`,
@@ -90,6 +93,7 @@ export const DOCUMENT_TEXT: Readonly<Record<Locale, DocumentText>> = {
     discount: "Descuento",
     total: "Total",
     deposit: "Anticipo para empezar",
+    amountsIn: (currency) => `Montos en ${currency}.`,
     notes: "Notas",
     sentOn: (date) => `Enviada el ${date}`,
     validUntil: (date) => `Válida hasta el ${date}`,
@@ -111,6 +115,11 @@ export const DOCUMENT_TEXT: Readonly<Record<Locale, DocumentText>> = {
 export function formatMeasure(thousandths: number, unit: Unit, locale: Locale): string {
   const { units, unitsMany } = DOCUMENT_TEXT[locale];
   return `${formatQuantity(thousandths, locale)} ${(thousandths === 1000 ? units : unitsMany)[unit]}`;
+}
+
+/** Says which dollars or pesos they are. US dollars go without it, as people there write them. */
+export function currencyNote(currency: Currency, locale: Locale): string | null {
+  return currency === "USD" ? null : DOCUMENT_TEXT[locale].amountsIn(currencyName(currency, locale));
 }
 
 /**

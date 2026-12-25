@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   centsToText,
+  currencyNote,
+  currencySchema,
   formatMeasure,
   formatMoney,
   formatPercent,
@@ -35,7 +37,7 @@ describe("typed numbers", () => {
   });
 
   it("writes field text that reads back as the same number", () => {
-    for (const cents of [0, 5, 1_250, 123_456_789]) expect(parsePriceText(centsToText(cents))).toBe(cents);
+    for (const cents of [0, 5, 1_250, 123_456_789]) expect(parsePriceText(centsToText(cents), "USD")).toBe(cents);
     for (const amount of [0, 1, 1_500, 120_000, 1_234_567]) {
       expect(parseQuantityText(quantityToText(amount))).toBe(amount);
     }
@@ -44,13 +46,27 @@ describe("typed numbers", () => {
   });
 
   it("formats amounts exactly in both languages", () => {
-    expect(formatMoney(123_456_789, "en")).toBe("$1,234,567.89");
-    expect(formatMoney(123_456_789, "es")).toBe("$1,234,567.89");
-    expect(formatMoney(Number.MAX_SAFE_INTEGER, "en")).toBe("$90,071,992,547,409.91");
-    expect(formatMoney(-5, "en")).toBe("-$0.05");
+    expect(formatMoney(123_456_789, "en", "USD")).toBe("$1,234,567.89");
+    expect(formatMoney(123_456_789, "es", "USD")).toBe("$1,234,567.89");
+    expect(formatMoney(Number.MAX_SAFE_INTEGER, "en", "USD")).toBe("$90,071,992,547,409.91");
+    expect(formatMoney(-5, "en", "USD")).toBe("-$0.05");
     expect(formatQuantity(1_234_500, "en")).toBe("1,234.5");
     expect(formatPercent(88_750, "en")).toBe("8.875%");
     expect(formatPercent(427_584, "en", 1)).toBe("42.8%");
+  });
+
+  it("writes each currency with its symbol, and says which one it is", () => {
+    const written = currencySchema.options.map((currency) => formatMoney(123_450, "es", currency));
+    expect(written).toEqual([
+      "$1,234.50", "$1,234.50", "$1,234.50", "€1,234.50", "£1,234.50", "$1,234.50",
+      "$1,234.50", "$1,234.50", "$1,234.50", "RD$1,234.50", "Q1,234.50", "S/1,234.50",
+    ]);
+    expect(currencyNote("CAD", "en")).toBe("Amounts in Canadian dollars (CAD).");
+    expect(currencyNote("MXN", "es")).toBe("Montos en pesos mexicanos (MXN).");
+    expect(currencyNote("USD", "en")).toBeNull();
+    for (const currency of currencySchema.options) {
+      expect(parsePriceText(formatMoney(123_450, "en", currency), currency), currency).toBe(123_450);
+    }
   });
 });
 

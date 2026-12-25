@@ -12,6 +12,7 @@ const line = {
 
 const source = {
   locale: "en",
+  currency: "USD",
   sentOn: null,
   companyName: "Test Renovations",
   customerName: "Ana Tester",

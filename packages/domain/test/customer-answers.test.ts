@@ -41,7 +41,7 @@ describe("optional lines", () => {
 
 describe("the fingerprint of a version", () => {
   const source: CustomerDocumentSource = {
-    locale: "en", companyName: "Maple Harbor", customerName: "Jordan", customerAddress: "1 Elm", number: 1, version: 1, title: "Bath",
+    locale: "en", currency: "USD", companyName: "Maple Harbor", customerName: "Jordan", customerAddress: "1 Elm", number: 1, version: 1, title: "Bath",
     notes: "Notes", sentOn: "2026-05-10", validUntil: "2026-06-09", validityDays: 30,
     lines: [{ id: "a", description: "Tile", unit: "each", quantityThousandths: 1_000, unitPriceCents: 100 }],
     discount: { kind: "rate", ratePpm: 1 }, taxes: [{ id: "t", name: "Tax", ratePpm: 1 }], deposit: { kind: "fixed", amountCents: 1 },
@@ -51,6 +51,7 @@ describe("the fingerprint of a version", () => {
 
   it.each<[string, Partial<CustomerDocumentSource>]>([
     ["language", { locale: "es" }],
+    ["currency", { currency: "CAD" }],
     ["company", { companyName: "Maple Harbour" }],
     ["customer", { customerName: "Jordan B" }],
     ["address", { customerAddress: "2 Elm" }],
@@ -77,9 +78,14 @@ describe("the fingerprint of a version", () => {
     expect(fingerprintText({ ...source, lines: [{ ...first, optional: false }] }, null)).toBe(fingerprintText(source, null));
   });
 
+  it("is the one it always was for quotes in US dollars", () => {
+    expect(fingerprintText(source, null)).toMatch(/^\["ai-quotes\/quote\/1","en","Maple Harbor",null,"Jordan",/);
+  });
+
   it("covers every field the customer sees", () => {
-    const { totals: _calculated, validityDays: _implied, ...seen } = customerDocument(source);
-    const text = fingerprintText(source, null);
+    const inEuros: CustomerDocumentSource = { ...source, currency: "EUR" };
+    const { totals: _calculated, validityDays: _implied, ...seen } = customerDocument(inEuros);
+    const text = fingerprintText(inEuros, null);
     for (const value of Object.values(seen).filter((each) => typeof each === "string")) expect(text).toContain(JSON.stringify(value));
   });
 });

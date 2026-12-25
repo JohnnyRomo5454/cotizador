@@ -12,7 +12,7 @@
 | Who writes quotes, and who may see costs and margins? | Owners and employees |
 | Do you want to send emails from your domain? | The Resend account |
 | Do you quote in English, Spanish or both? | The language of each quote |
-| Which currency? | Today the app writes US dollars. See below |
+| Which currency? | The one of the company. It is chosen before the first quote, because amounts are never converted |
 
 ## 2. From what they ask to where it goes
 
@@ -23,7 +23,8 @@
 | Other words in the emails | A text | `packages/api/src/mail-text.ts` |
 | Other words in the quote or the PDF | A text | `packages/domain/src/document-text.ts` |
 | Another unit, such as cubic yards | Small development | `unitSchema` in `packages/domain`, its names in both languages, and a migration |
-| Another currency | Small development | `formatMoney` in `packages/domain`, and a setting of the company |
+| Another currency | A setting, before the first quote | The app, or `--currency` when it is [installed](install.md) |
+| A currency that is not among the twelve | A line, if it has two decimals | `packages/domain/src/currency.ts` |
 | To hear when a quote is accepted: CRM, chat, invoice | A connection | `onQuoteEvent` in `apps/server/src/install.ts` |
 | Another email service or AI model | An adapter | `packages/adapters`, `packages/ai` |
 | Taxes per line, payments, accounting | A project of its own | To be planned apart |

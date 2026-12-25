@@ -2,12 +2,13 @@ import { NUMBER_WORDS } from "./number-words.ts";
 
 // Without the period that ends the sentence.
 const AMOUNT = String.raw`\d(?:[\d.,]*\d)?`;
-const CURRENCY = String.raw`dollars?|bucks?|usd|mxn|cents?|euros?|d[oó]lar(?:es)?|pesos?|centavos?`;
+const CODES = "usd|cad|mxn|eur|gbp|aud|nzd|ars|cop|dop|gtq|pen";
+const CURRENCY = String.raw`dollars?|bucks?|cents?|euros?|d[oó]lar(?:es)?|pesos?|centavos?|${CODES}|soles|quetzal(?:es)?|quid`;
 const NOT_MONEY = String.raw`(?![\d.,]*\s*(?:x\b|%|hours?|hrs?|horas?|ft|feet|foot|pies?|sq|square|m2|metros?|days?|d[ií]as?))`;
 
 const PATTERNS: readonly RegExp[] = [
-  new RegExp(String.raw`(?:US|MX)?[$€£]\s*${AMOUNT}(?:\s*(?:k|mil)\b)?`, "giu"),
-  new RegExp(String.raw`\b(?:usd|mxn)\s*${AMOUNT}`, "giu"),
+  new RegExp(String.raw`(?:(?:US|MX|CA|C|AU|A|NZ|RD)?[$€£]|\bS\/\.?)\s*${AMOUNT}(?:\s*(?:k|mil)\b)?`, "giu"),
+  new RegExp(String.raw`\b(?:${CODES})\s*${AMOUNT}`, "giu"),
   new RegExp(String.raw`${AMOUNT}\s*(?:k\s*)?(?:[$€£]|(?:${CURRENCY})\b)`, "giu"),
   new RegExp(String.raw`\b${NUMBER_WORDS}\s+(?:${CURRENCY})\b`, "giu"),
 ];

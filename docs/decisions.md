@@ -27,7 +27,7 @@
 23. **A draft saves itself, and keeps a copy in the browser until the server has it.** The copy belongs to one user, because an owner's holds costs that an employee must not read. Each save states the revision it started from; after a conflict the person chooses between their text and the saved one.
 24. **Photos are for the contractor.** They are attached to a draft and never appear in the customer's view. The browser re-encodes them before upload, which shrinks them, and the API removes camera metadata whatever sent them (`packages/domain/src/image-metadata.ts`). A picture it cannot read well enough to clean is refused.
 25. **Routes live after the `#`, and there is no router or component library.** The demo is served as static files, where a path such as `/quotes/5` would not exist.
-26. **Typed numbers follow US notation:** `1,200` is twelve hundred and `1,5` is one and a half. Money is shown in US dollars in both languages, formatted for `en-US` or `es-US`.
+26. **Typed numbers follow US notation:** `1,200` is twelve hundred and `1,5` is one and a half. Amounts are written the same way in both languages and in every currency: `€1,234.50`.
 27. **The customer's view is built from a separate type** that has no field for cost or margin (`packages/domain/src/customer-document.ts`), so a screen cannot show them by mistake.
 28. **A model proposes measures and code multiplies them.** It says "walls, 12 x 15, 8 high" and code gets 432. The numbers have to be in the contractor's notes; if not, the line is marked to confirm. A photo is never enough for a quantity.
 29. **Feet and meters are converted by code, never by the model.** A foot is 0.3048 m by definition, so nothing is guessed. The notes decide which one was used, not the model, and the line shows the working: `4 × 5 = 20 m² = 215.28 sq ft`. Sizes that mix both, or sides without a unit next to others in meters, are left to the contractor.
@@ -54,3 +54,4 @@
 50. **The demo is published only after CI passes on `main`,** without the technical check page.
 51. **Resetting the demo moves to a new database name** and removes the old one afterwards. Erasing in place waits for every tab to let go.
 52. **A demo that cannot open its data says so.** A newer version's data is not touched; the screen offers to start over.
+53. **The currency belongs to the company and is chosen before its first quote.** Amounts are never converted: changing it later would turn 500 dollars into 500 pesos. Each sent version keeps its own, which is part of its fingerprint. A price with the symbol of another currency is refused, not reinterpreted. Only currencies with two decimals are offered, because amounts are integers in hundredths.
