@@ -1,5 +1,5 @@
-import { formatMoney, parseQuantityText, unitSchema, type Unit } from "@ai-quotes/domain";
-import { memo, useEffect, useRef } from "react";
+import { formatMoney, formatQuantity, parsePriceText, parseQuantityText, unitSchema, type Unit } from "@ai-quotes/domain";
+import { memo, useEffect, useRef, useState } from "react";
 import { useApp } from "../context.ts";
 import { CheckField, SelectField, TextField } from "../ui/components.tsx";
 import type { LineForm } from "./form.ts";
@@ -18,11 +18,19 @@ interface Props {
   readonly onRemove: (id: string) => void;
 }
 
-/** One line of the quote. Memoized so typing stays quick with hundreds of lines. */
+/**
+ * One line of the quote. Where there is no room for its fields in one row, it is a summary that opens, and it opens by
+ * itself when something is left to do. Memoized so typing stays quick with hundreds of lines.
+ */
 export const LineRow = memo(function LineRow(props: Props) {
   const { t, locale } = useApp();
   const { line, onChange } = props;
   const root = useRef<HTMLLIElement>(null);
+  const hasError = (props.descriptionError ?? props.quantityError ?? props.priceError) !== undefined;
+  const isPending = line.quantityCheck !== null || props.totalCents === null || hasError || props.focusQuantity || props.focusDescription;
+  const [isOpen, setOpen] = useState(isPending);
+  // It stays open once it is solved: whoever is writing in it has not finished.
+  if (isPending && !isOpen) setOpen(true);
   useEffect(() => {
     const selector = props.focusQuantity ? "[data-field=quantity]" : props.focusDescription ? "[data-field=description]" : null;
     if (selector === null) return;
@@ -30,9 +38,27 @@ export const LineRow = memo(function LineRow(props: Props) {
     input?.focus();
     input?.select();
   }, [props.focusQuantity, props.focusDescription]);
+  const quantity = parseQuantityText(line.quantity);
+  const unitPrice = parsePriceText(line.price);
   const name = line.description.trim() === "" ? t.editor.lineNumber(props.position) : line.description;
   return (
-    <li className="line" ref={root}>
+    <li className={isOpen ? "line open" : "line"} ref={root}>
+      <button
+        type="button"
+        className="line-summary"
+        aria-expanded={isOpen}
+        disabled={isPending}
+        onClick={() => {
+          setOpen(!isOpen);
+        }}
+      >
+        <strong>{name}</strong>
+        <b className="money">{props.totalCents === null ? "" : formatMoney(props.totalCents, locale)}</b>
+        <span className="hint">
+          {t.editor.lineSummary(quantity === null ? line.quantity : formatQuantity(quantity, locale), t.units[line.unit], unitPrice === null ? null : formatMoney(unitPrice, locale))}
+          {line.optional && `, ${t.editor.optionalShort}`}
+        </span>
+      </button>
       <div role="group" aria-label={t.editor.lineNumber(props.position)} className="line-fields">
         <TextField
           className="description"
@@ -104,7 +130,7 @@ export const LineRow = memo(function LineRow(props: Props) {
               <strong>{t.editor.toConfirm}: </strong>
               {t.editor.quantityChecks[line.quantityCheck]}
             </p>
-            {(parseQuantityText(line.quantity) ?? 0) > 0 && (
+            {(quantity ?? 0) > 0 && (
               <button
                 type="button"
                 aria-label={t.editor.quantityIsRightFor(name)}

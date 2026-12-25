@@ -2,7 +2,7 @@ import type { Customer } from "@ai-quotes/db";
 import { customerInputSchema } from "@ai-quotes/domain";
 import { useState, type SyntheticEvent } from "react";
 import { useApp } from "../context.ts";
-import { Dialog, Empty, ErrorNote, Field, Loaded, PageHeader, TextField } from "../ui/components.tsx";
+import { Dialog, EditableRow, Empty, ErrorNote, Field, Loaded, PageHeader, TextField } from "../ui/components.tsx";
 import { useAction, useDebounced, usePages } from "../ui/hooks.ts";
 
 const PAGE = 30;
@@ -16,7 +16,6 @@ export function Customers() {
   const list = usePages(`${words}|${String(archived)}`, PAGE, (page) =>
     api.customers({ search: words, archived, ...page }),
   );
-  const action = useAction();
 
   return (
     <>
@@ -47,7 +46,6 @@ export function Customers() {
           {t.customers.showArchived}
         </label>
       </div>
-      <ErrorNote code={action.error} />
       <Loaded resource={list}>
         {({ items, total }) =>
           items.length === 0 ? (
@@ -60,38 +58,19 @@ export function Customers() {
             <>
               <ul className="list">
                 {items.map((customer) => (
-                  <li key={customer.id} className="row">
-                    <span className="row-main">
-                      <strong>{customer.name}</strong>
-                      <span className="hint">
-                        {[customer.phone, customer.email, customer.address].filter(Boolean).join(" · ")}
+                  <li key={customer.id}>
+                    <EditableRow
+                      onEdit={() => {
+                        setEditing(customer);
+                      }}
+                    >
+                      <span className="row-main">
+                        <strong>{customer.name}</strong>
+                        <span className="hint">
+                          {[customer.phone, customer.email, customer.address].filter(Boolean).join(" · ")}
+                        </span>
                       </span>
-                    </span>
-                    <span className="actions">
-                      <button
-                        type="button"
-                        aria-label={`${t.common.edit} ${customer.name}`}
-                        onClick={() => {
-                          setEditing(customer);
-                        }}
-                      >
-                        {t.common.edit}
-                      </button>
-                      <button
-                        type="button"
-                        className="quiet"
-                        disabled={action.busy}
-                        aria-label={`${customer.archived ? t.common.restore : t.common.archive} ${customer.name}`}
-                        onClick={() => {
-                          action.run(async () => {
-                            await api.archiveCustomer(customer.id, customer.revision, !customer.archived);
-                            list.reload();
-                          });
-                        }}
-                      >
-                        {customer.archived ? t.common.restore : t.common.archive}
-                      </button>
-                    </span>
+                    </EditableRow>
                   </li>
                 ))}
               </ul>
@@ -176,6 +155,21 @@ function CustomerDialog({ customer, onClose, onSaved }: { customer: Customer | n
         </Field>
         <ErrorNote code={error} />
         <div className="actions end">
+          {customer !== null && (
+            <button
+              type="button"
+              className="quiet aside"
+              disabled={busy}
+              onClick={() => {
+                run(async () => {
+                  await api.archiveCustomer(customer.id, customer.revision, !customer.archived);
+                  onSaved();
+                });
+              }}
+            >
+              {customer.archived ? t.common.restore : t.common.archive}
+            </button>
+          )}
           <button type="button" onClick={onClose}>
             {t.common.cancel}
           </button>

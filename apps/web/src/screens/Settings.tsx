@@ -6,7 +6,7 @@ import { AdjustmentFields, TaxFields } from "../editor/Adjustments.tsx";
 import { adjustmentForm, readCompanyNumbers, type CompanyForm as CompanyFields } from "../editor/form.ts";
 import { shrinkPicture } from "../images.ts";
 import { themeSchema } from "../preferences.ts";
-import { ErrorNote, Field, Loaded, PageHeader, SelectField, TextField } from "../ui/components.tsx";
+import { ErrorNote, FileButton, Loaded, PageHeader, SelectField, TextField } from "../ui/components.tsx";
 import { useAction, useResource } from "../ui/hooks.ts";
 import { useLogo } from "./Quote.tsx";
 
@@ -245,26 +245,22 @@ function Logo({ company, onChanged }: { company: CompanyView; onChanged: () => v
     <section className="card">
       <h2>{t.settings.logo}</h2>
       {url !== null && <img className="logo" src={url} alt={DOCUMENT_TEXT[locale].logo(company.name)} />}
-      <Field label={t.settings.chooseLogo} hint={t.settings.logoHint}>
-        {(ids) => (
-          <input
-            {...ids}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            disabled={busy}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file === undefined) return;
-              run(async () => {
-                await api.saveLogo(await shrinkPicture(file, LOGO_SIDE, "image/png"));
-                setVersion((value) => value + 1);
-                onChanged();
-              });
-            }}
-          />
-        )}
-      </Field>
+      <FileButton
+        label={t.settings.chooseLogo}
+        hint={t.settings.logoHint}
+        accept="image/png,image/jpeg,image/webp"
+        disabled={busy}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file === undefined) return;
+          run(async () => {
+            await api.saveLogo(await shrinkPicture(file, LOGO_SIDE, "image/png"));
+            setVersion((value) => value + 1);
+            onChanged();
+          });
+        }}
+      />
       <ErrorNote code={error} />
       {url !== null && (
         <button

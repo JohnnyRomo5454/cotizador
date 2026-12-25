@@ -28,8 +28,8 @@
   --accent-soft: #d5ebe4;
   --danger: #a81c12;
   --danger-soft: #fdecea;
-  --warn: #8a2f12;
-  --warn-soft: #ffeee7;
+  --warn: #96154a;
+  --warn-soft: #ffeaf1;
   --ok: #0a5537;
   --ok-soft: #cfeadd;
   --info: #174f45;
@@ -40,7 +40,7 @@
   --desk-text: #ffffff;
   --desk-muted: #b4d6cc;
   --desk-line: #2a6256;
-  --turn: #ff8a66;
+  --turn: #ff9fbd;
   --shadow: 0 1px 0 rgb(11 59 51 / 7%);
   --paper-shadow: 0 18px 34px -14px rgb(11 59 51 / 38%);
 }
@@ -60,8 +60,8 @@
     --accent-soft: #174a3f;
     --danger: #ff9d94;
     --danger-soft: #401c19;
-    --warn: #ffb49a;
-    --warn-soft: #45241a;
+    --warn: #ffb0c9;
+    --warn-soft: #471a2d;
     --ok: #86e5ba;
     --ok-soft: #123f2f;
     --info: #b7dfd3;
@@ -88,8 +88,8 @@
   --accent-soft: #174a3f;
   --danger: #ff9d94;
   --danger-soft: #401c19;
-  --warn: #ffb49a;
-  --warn-soft: #45241a;
+  --warn: #ffb0c9;
+  --warn-soft: #471a2d;
   --ok: #86e5ba;
   --ok-soft: #123f2f;
   --info: #b7dfd3;
@@ -257,8 +257,37 @@ textarea {
   font: inherit;
 }
 
+/* The arrow is drawn here: each browser draws its own, and Safari changes the whole control. */
+select {
+  padding-right: 2rem;
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentcolor 50%),
+    linear-gradient(-45deg, transparent 50%, currentcolor 50%);
+  background-position: right 1.05rem center, right 0.7rem center;
+  background-repeat: no-repeat;
+  background-size: 0.375rem 0.375rem;
+}
+
 textarea {
   resize: vertical;
+}
+
+.file {
+  margin-bottom: 0.75rem;
+}
+
+.file .hint {
+  margin: 0.375rem 0 0;
+}
+
+.file .button {
+  position: relative;
+}
+
+.file .button:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 
 input[type="checkbox"],
@@ -347,6 +376,12 @@ fieldset {
 .actions.end {
   justify-content: flex-end;
   margin-top: 0.75rem;
+}
+
+/* What is not the end of the task stays on the other side. */
+.actions .aside {
+  margin-right: auto;
+  margin-left: -1.125rem;
 }
 
 /* Messages */
@@ -475,30 +510,72 @@ fieldset {
   line-height: 1.35;
 }
 
-.entry-option {
-  margin: 0.875rem 0;
+.entry-top,
+.languages {
+  display: flex;
 }
 
-.entry-option button {
-  width: 100%;
-  min-height: 3.25rem;
-  margin-bottom: 0.25rem;
+.entry-top {
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.entry-top .brand {
+  margin: 0;
+  line-height: 1.1;
+}
+
+.languages {
+  gap: 0.125rem;
+}
+
+.languages button {
+  min-width: 2.75rem;
+  padding: 0.25rem 0.625rem;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+
+.languages button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.entry-start {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin: 0.5rem 0 1.25rem;
+}
+
+.entry-start button {
+  flex: 1 1 11rem;
+  min-height: 3.5rem;
+  border-radius: 1rem;
   font-size: 1.125rem;
 }
 
 .entry-roles {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 0.5rem;
-  margin: 0.25rem 0 0 -1.125rem;
+  gap: 0 0.25rem;
+  margin-left: -0.75rem;
+}
+
+.entry-roles button {
+  padding-inline: 0.75rem;
+  font-size: 0.9375rem;
 }
 
 .entry-roles .hint {
   flex-basis: 100%;
-  margin: 0 0 0 1.125rem;
+  margin: 0 0 0 0.75rem;
 }
 
-/* On a phone the first button comes before the drawing, and the rest after it. */
+/* On a phone the buttons come before the drawing, and the rest after it. */
 @media (max-width: 59.99rem) {
   .entry.with-show {
     display: flex;
@@ -507,7 +584,7 @@ fieldset {
   }
 
   .entry.with-show .show {
-    margin-block: 1rem 1.25rem;
+    margin-block: 0 1.25rem;
   }
 
   .entry.with-show .show,
@@ -515,22 +592,9 @@ fieldset {
     order: 1;
   }
 
-  .entry.with-show .show + .entry-option {
+  .entry.with-show .show + .entry-start {
     order: 0;
   }
-
-  .entry.with-show .entry-language {
-    align-self: flex-start;
-  }
-}
-
-.entry-top {
-  margin-bottom: 1rem;
-}
-
-.entry-top .brand {
-  margin: 0;
-  line-height: 1.1;
 }
 
 .author {
@@ -549,8 +613,8 @@ fieldset {
 .other-demos {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1.125rem;
-  margin-top: 1rem;
+  gap: 0.5rem;
+  margin-top: 1.75rem;
   font-size: 0.9375rem;
 }
 
@@ -558,20 +622,24 @@ fieldset {
   flex-basis: 100%;
   margin: 0;
   color: var(--muted);
-}
-
-.other-demos a {
-  padding: 0.375rem 0;
-  color: var(--accent);
   font-weight: 600;
 }
 
-.entry-note {
-  margin-top: 1.25rem;
+.other-demos a {
+  padding: 0.5625rem 0.9375rem;
+  border-radius: 0.75rem;
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
 }
 
-.entry-language {
-  margin-left: -1.125rem;
+.other-demos a:hover {
+  background: var(--accent-soft);
+}
+
+.entry-note {
+  margin-top: 0.75rem;
 }
 
 .brand {
@@ -751,6 +819,10 @@ main.entry {
   flex: 1 1 16rem;
 }
 
+.filters:has(select) .grow {
+  flex-basis: 12rem;
+}
+
 .list {
   margin: 0 0 1rem;
   padding: 0;
@@ -774,7 +846,18 @@ main.entry {
   text-decoration: none;
 }
 
-a.row:hover {
+button.row {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 3.5rem;
+  border: 0;
+  border-radius: 0;
+  font-weight: inherit;
+  text-align: left;
+}
+
+a.row:hover,
+button.row:hover {
   background: var(--accent-soft);
 }
 
@@ -830,9 +913,13 @@ a.row:hover {
   min-width: 0;
 }
 
-/* Rows that are links end in one amount, which fits beside the name on a phone. */
-a.row .row-main {
-  flex-basis: 10rem;
+/* Rows that open something end in one amount, always beside the name. */
+:is(a, button).row {
+  flex-wrap: nowrap;
+}
+
+:is(a, button).row .row-main {
+  flex-basis: 0;
 }
 
 .row-end {
@@ -929,6 +1016,18 @@ button.choice[aria-pressed="true"] {
   font-size: 0.875rem;
 }
 
+.quote-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.75rem;
+  margin: -0.375rem 0 1rem;
+}
+
+.quote-state p {
+  margin: 0;
+}
+
 .save-status.invalid,
 .save-status.failed {
   color: var(--danger);
@@ -974,6 +1073,79 @@ button.choice[aria-pressed="true"] {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0 0.5rem;
+}
+
+.line-summary {
+  display: none;
+}
+
+/* Without room for a row of fields, a line is what it says and what it costs, and it opens to change it. */
+@media (max-width: 84rem) {
+  .line {
+    padding: 0;
+    contain-intrinsic-size: auto 4.25rem;
+  }
+
+  .line-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0 0.75rem;
+    width: 100%;
+    min-height: 4.25rem;
+    padding: 0.625rem 0;
+    border: 0;
+    border-radius: 0;
+    text-align: left;
+  }
+
+  .line-summary strong {
+    line-height: 1.25;
+  }
+
+  .line-summary .hint {
+    grid-column: 1;
+    font-weight: 500;
+  }
+
+  .line-summary:disabled {
+    opacity: 1;
+  }
+
+  /* Points down while it is closed, and up while it is open. */
+  .line-summary::after {
+    grid-area: 1 / 3 / span 2;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin: -0.25rem 0.375rem 0 0.25rem;
+    border: solid var(--muted);
+    border-width: 0 2.5px 2.5px 0;
+    content: "";
+    transform: rotate(45deg);
+    transition: transform 0.2s;
+  }
+
+  .line.open .line-summary::after {
+    margin-top: 0.25rem;
+    transform: rotate(-135deg);
+  }
+
+  .line-summary:disabled::after {
+    visibility: hidden;
+  }
+
+  .line:not(.open) .line-fields {
+    display: none;
+  }
+
+  .line.open .line-fields {
+    padding-bottom: 0.75rem;
+  }
+
+  /* The summary above already says the amount. */
+  .line-end .hint,
+  .line-end output {
+    display: none;
+  }
 }
 
 .line-fields .field {
@@ -1262,36 +1434,54 @@ img.logo {
 }
 
 @media (max-width: 40rem) {
-  /* Each row of the table becomes a small block, with its own labels. */
+  /* Each row says what it is and what it costs, and under it how much of it and at what price. */
   .document thead {
     position: absolute;
     clip-path: inset(50%);
   }
 
-  .document tr,
   .document td {
     display: block;
+    padding: 0;
+    border: 0;
+    line-height: 1.35;
   }
 
   .document tr {
-    padding: 0.5rem 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.125rem 0.375rem;
+    padding: 0.625rem 0;
     border-bottom: 1px solid var(--line);
   }
 
-  .document td {
-    padding: 0.125rem 0;
-    border: 0;
+  .document td:first-child {
+    grid-column: 1 / 3;
+    font-weight: 600;
   }
 
-  .document td.number {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .document td.number::before {
-    content: attr(data-label);
+  .document td:nth-child(2),
+  .document td:nth-child(3) {
+    grid-row: 2;
     color: var(--muted);
+    font-size: 0.9375rem;
+    text-align: left;
+  }
+
+  .document td:nth-child(2)::after {
+    content: " ×";
+  }
+
+  .document td:last-child {
+    grid-area: 1 / 3;
+    font-weight: 700;
+  }
+
+  /* Seen without its heading, and still heard with it. */
+  .document td.number::before {
+    position: absolute;
+    clip-path: inset(50%);
+    content: attr(data-label) ": ";
   }
 }
 
@@ -1389,29 +1579,13 @@ img.logo {
     max-height: calc(100vh - 2rem);
     overflow-y: auto;
   }
-
-  .line-fields {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(8rem, auto);
-  }
-
-  .line-end {
-    grid-column: auto;
-    flex-direction: column;
-    align-items: flex-end;
-    justify-content: flex-start;
-    gap: 0.125rem;
-  }
-
-  .line-end button {
-    margin-left: 0;
-  }
 }
 
 /* Between the contractor and the customer */
 
 .badge.question {
   background: var(--turn);
-  color: #3a1206;
+  color: #3d0a20;
 }
 
 .line-fields .check {
@@ -1421,9 +1595,9 @@ img.logo {
 }
 
 /* On a wide screen each line of the quote is one row, and only the first one shows its labels. */
-@media (min-width: 88rem) {
+@media (min-width: 84.01rem) {
   .line-fields {
-    grid-template-columns: minmax(0, 1fr) 5.5rem 7rem 6.5rem 6.75rem;
+    grid-template-columns: minmax(0, 1fr) 4.75rem 7.5rem 5.75rem 6rem;
     align-items: start;
   }
 
@@ -1461,8 +1635,17 @@ img.logo {
     min-height: 1.75rem;
   }
 
+  .line-end {
+    grid-column: auto;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: flex-start;
+    gap: 0.125rem;
+  }
+
   .line-end button {
     min-height: 1.75rem;
+    margin-left: 0;
     padding: 0 0.375rem;
     font-size: 0.875rem;
   }
@@ -1515,6 +1698,16 @@ img.logo {
   color: var(--muted);
 }
 
+@media (max-width: 64rem) {
+  .demo-bar p:not(.notice) {
+    display: none;
+  }
+
+  .demo-bar .author {
+    margin-right: auto;
+  }
+}
+
 @media (max-width: 40rem) {
   .demo-bar {
     gap: 0;
@@ -1529,13 +1722,6 @@ img.logo {
     padding-inline: 0.25rem;
   }
 
-  .demo-bar .author {
-    margin-right: auto;
-  }
-
-  .demo-bar p:not(.notice) {
-    display: none;
-  }
 }
 
 .demo-bar .notice {
@@ -1878,7 +2064,7 @@ main.public {
   .entry.with-show {
     display: grid;
     grid-template-columns: minmax(20rem, 26rem) minmax(0, 34rem);
-    grid-template-rows: auto auto auto repeat(7, auto) 1fr;
+    grid-template-rows: repeat(8, auto) 1fr;
     gap: 0 clamp(3rem, 8vw, 8rem);
     justify-content: center;
     align-content: center;
@@ -1889,12 +2075,10 @@ main.public {
 
   .entry.with-show > * {
     grid-column: 1;
-    justify-self: start;
   }
 
-  .entry.with-show .entry-option {
-    justify-self: stretch;
-    margin: 0.5rem 0 0.25rem;
+  .entry-start {
+    margin-top: 0.75rem;
   }
 
   .entry.with-show .show {
@@ -1998,6 +2182,17 @@ main.public {
 
 .summary .total {
   border-top: 3px solid var(--accent);
+}
+
+/* Sending is the end of the work: it goes first and takes the whole row. */
+.summary .actions button {
+  flex: 1 1 auto;
+  padding-inline: 0.75rem;
+}
+
+.summary .actions .primary {
+  flex-basis: 100%;
+  order: -1;
 }
 
 .sums .total dd {

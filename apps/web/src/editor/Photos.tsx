@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { AttachmentView } from "../api.ts";
 import { useApp } from "../context.ts";
 import { shrinkPicture } from "../images.ts";
-import { ErrorNote, Field, Loaded } from "../ui/components.tsx";
+import { ErrorNote, FileButton, Loaded } from "../ui/components.tsx";
 import { useAction, useBlobUrl, useResource } from "../ui/hooks.ts";
 
 const MAX_SIDE = 1600;
@@ -71,23 +71,18 @@ export function Photos({ quoteId, readOnly }: { quoteId: string; readOnly: boole
         }
       </Loaded>
       {!readOnly && (
-        <Field label={t.editor.addPhotos}>
-          {(ids) => (
-            <input
-              {...ids}
-              type="file"
-              accept="image/*"
-              multiple
-              disabled={busy}
-              onChange={(event) => {
-                const files = [...(event.target.files ?? [])];
-                // Cleared so that choosing the same picture again works.
-                event.target.value = "";
-                add(files);
-              }}
-            />
-          )}
-        </Field>
+        <FileButton
+          label={t.editor.addPhotos}
+          accept="image/*"
+          multiple
+          disabled={busy}
+          onChange={(event) => {
+            const files = [...(event.target.files ?? [])];
+            // Cleared so that choosing the same picture again works.
+            event.target.value = "";
+            add(files);
+          }}
+        />
       )}
     </section>
   );

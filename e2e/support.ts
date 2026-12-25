@@ -11,7 +11,7 @@ export const PNG = Buffer.from(
 
 export const VIEWPORTS = [
   { name: "phone", size: { width: 390, height: 844 } },
-  { name: "desktop", size: { width: 1280, height: 800 } },
+  { name: "desktop", size: { width: 1440, height: 900 } },
 ] as const;
 
 /** Collects what must never happen: console problems and requests that leave the app. */
@@ -43,6 +43,12 @@ export async function goTo(page: Page, section: "Quotes" | "Customers" | "Price 
 export async function openQuote(page: Page, title: string): Promise<void> {
   await page.getByRole("link", { name: title }).click();
   await expect(page.getByRole("heading", { level: 1, name: /Quote #/ })).toBeVisible();
+}
+
+/** On a small screen each line is a summary, and its fields are inside. */
+export async function openLines(page: Page): Promise<void> {
+  const closed = page.locator('.line-summary[aria-expanded="false"]:visible');
+  while ((await closed.count()) > 0) await closed.first().click();
 }
 
 export async function expectSaved(page: Page): Promise<void> {

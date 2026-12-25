@@ -28,38 +28,52 @@ export function Entry({ t, locale, setLocale, demo, forgets, enter, signIn }: Pr
   useEffect(() => {
     document.title = t.appName;
   }, [t]);
-  const option = (name: string, label: string, hint: string, primary: boolean, action: () => Promise<void>) => (
-    <div className="entry-option">
-      <button
-        type="button"
-        className={primary ? "primary" : undefined}
-        disabled={busy}
-        aria-describedby={`hint-${name}`}
-        onClick={() => {
-          run(action);
-        }}
-      >
-        {label}
-      </button>
-      <p className="hint" id={`hint-${name}`}>
-        {hint}
-      </p>
-    </div>
+  const option = (first: "draft" | "tour", className?: string) => (
+    <button
+      type="button"
+      className={className}
+      disabled={busy}
+      onClick={() => {
+        run(() => enter("owner", first));
+      }}
+    >
+      {t.entry[first]}
+    </button>
   );
   return (
     <TextContext value={{ t, locale }}>
       <main className={demo ? "entry with-show" : "entry"}>
         <div className="entry-top">
-          <p className="brand">{t.appName}</p>
-          {demo && <Author t={t} />}
+          <div>
+            <p className="brand">{t.appName}</p>
+            {demo && <Author t={t} />}
+          </div>
+          <div className="languages" role="group" aria-label={t.entry.language}>
+            {([["en", "English"], ["es", "Español"]] as const).map(([code, name]) => (
+              <button
+                key={code}
+                type="button"
+                lang={code}
+                aria-pressed={locale === code}
+                onClick={() => {
+                  if (locale !== code) setLocale(code);
+                }}
+              >
+                <span aria-hidden="true">{code.toUpperCase()}</span>
+                <span className="visually-hidden">{name}</span>
+              </button>
+            ))}
+          </div>
         </div>
         <h1>{demo ? t.entry.title : t.entry.signInTitle}</h1>
         {demo && (
           <>
             <p className="lead">{t.entry.lead}</p>
             <Show t={t} locale={locale} />
-            {option("draft", t.entry.draft, t.entry.draftHint, true, () => enter("owner", "draft"))}
-            {option("tour", t.entry.tour, t.entry.tourHint, false, () => enter("owner", "tour"))}
+            <div className="entry-start">
+              {option("draft", "primary")}
+              {option("tour")}
+            </div>
             <div className="entry-roles">
               {(["owner", "employee"] as const).map((role) => (
                 <button
@@ -96,16 +110,6 @@ export function Entry({ t, locale, setLocale, demo, forgets, enter, signIn }: Pr
         )}
         {demo && <p className="hint entry-note">{t.entry.demo}</p>}
         {forgets && <p className="notice warn">{t.demo.forgets}</p>}
-        <button
-          type="button"
-          className="quiet entry-language"
-          lang={locale === "en" ? "es" : "en"}
-          onClick={() => {
-            setLocale(locale === "en" ? "es" : "en");
-          }}
-        >
-          {locale === "en" ? "Español" : "English"}
-        </button>
         {demo && <OtherDemos t={t} locale={locale} />}
       </main>
     </TextContext>

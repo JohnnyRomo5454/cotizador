@@ -251,13 +251,14 @@ test("stays usable with very long names, 200 lines and seven-figure amounts", as
     location.reload();
   }, long);
 
-  await expect(page.getByRole("group", { name: "Line 200" })).toBeAttached();
+  const last = page.getByRole("group", { name: "Line 200", includeHidden: true });
+  await expect(last).toBeAttached();
   await expectSaved(page);
   await expect(page.getByTestId("total")).toHaveText("$1,623,750.00");
   await expectNoOverflow(page, "a long editor");
 
-  const last = page.getByRole("group", { name: "Line 200" }).getByLabel("Quantity");
-  await last.fill("2");
+  await page.getByRole("button", { name: /^Room 200/ }).click();
+  await last.getByLabel("Quantity").fill("2");
   await expect(page.getByTestId("total")).toHaveText("$1,631,868.75");
   await expectSaved(page);
 
@@ -350,7 +351,8 @@ test("manages customers and prices, and imports a spreadsheet", async ({ page })
   await page.getByRole("textbox", { name: "Email" }).fill("morgan@example.test");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("morgan@example.test")).toBeVisible();
-  await page.getByRole("button", { name: "Archive Morgan Example" }).click();
+  await page.getByRole("button", { name: "Edit Morgan Example" }).click();
+  await page.getByRole("button", { name: "Archive" }).click();
   await expect(page.getByText("morgan@example.test")).toHaveCount(0);
 
   await goTo(page, "Price list");

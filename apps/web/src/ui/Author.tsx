@@ -17,6 +17,7 @@ export function OtherDemos({ t, locale }: { t: Dictionary; locale: Locale }) {
   const links = [
     ["AI-automation", t.demo.others.crm],
     ["agents", t.demo.others.agents],
+    ["ask", t.demo.others.ask],
     ["crew", t.demo.others.crew],
   ] as const;
   return (

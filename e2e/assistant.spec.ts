@@ -1,17 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import {
-  enter,
-  expectAccessible,
-  expectNoOverflow,
-  expectSaved,
-  fakeRecognizer,
-  goTo,
-  openQuote,
-  say,
-  tabTo,
-  VIEWPORTS,
-  watch,
-} from "./support.ts";
+import { enter, expectAccessible, expectNoOverflow, expectSaved, fakeRecognizer, goTo, openQuote, say, tabTo, VIEWPORTS, watch, openLines } from "./support.ts";
 
 const total = (page: Page) => page.getByTestId("total");
 const line = (page: Page, position: number) => page.getByRole("group", { name: `Line ${String(position)}`, exact: true });
@@ -45,6 +33,13 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByText("Added 6 lines. 1 needs a price or a quantity from you.")).toBeVisible();
       await expect(page.getByText("What are the measures for “Install shower tile”?")).toBeVisible();
 
+      if (viewport.name === "phone") {
+        // Each line says what it is and what it costs. Only the one that needs something is open.
+        await expect(page.getByRole("button", { name: /^Remove tile floor \$158\.00 40 sq ft × \$3\.95/ })).toHaveAttribute("aria-expanded", "false");
+        await expect(page.getByRole("group", { name: /^Line \d$/ })).toHaveCount(1);
+      }
+      await openLines(page);
+
       // 5 x 8 ft at $3.95: the quantity comes from the notes and the price from the list.
       await expect(line(page, 1).getByLabel("Quantity")).toHaveValue("40");
       await expect(line(page, 1).getByLabel("Unit price")).toHaveValue("3.95");
@@ -64,6 +59,7 @@ for (const viewport of VIEWPORTS) {
       const shown = await total(page).textContent();
       await page.reload();
       await expect(total(page)).toHaveText(shown ?? "");
+      await openLines(page);
       await expect(line(page, 1)).toContainText("Why: You wrote");
       const question = page.getByText("What are the measures for “Install shower tile”?");
       await expect(question).toBeVisible();

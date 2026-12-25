@@ -226,21 +226,23 @@ function Draft({ data, initial, saved, onReload, onSent }: DraftProps) {
   return (
     <>
       <PageHeader title={t.editor.heading(quote.number)} />
-      <QuoteHeading quote={quote} />
-      <div className={`save-status ${status}`}>
-        <p role="status" data-testid="save-status" data-status={status}>
-          {statusText}
-        </p>
-        {status === "failed" && (
-          <button
-            type="button"
-            onClick={() => {
-              saver.flush();
-            }}
-          >
-            {t.common.retry}
-          </button>
-        )}
+      <div className="quote-state">
+        <QuoteHeading quote={quote} />
+        <div className={`save-status ${status}`}>
+          <p role="status" data-testid="save-status" data-status={status}>
+            {statusText}
+          </p>
+          {status === "failed" && (
+            <button
+              type="button"
+              onClick={() => {
+                saver.flush();
+              }}
+            >
+              {t.common.retry}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="editor">

@@ -2,7 +2,7 @@ import { formatMoney } from "@ai-quotes/domain";
 import { useRef, useState } from "react";
 import type { ImportPreview } from "../api.ts";
 import { useApp } from "../context.ts";
-import { ErrorNote, Field, PageHeader } from "../ui/components.tsx";
+import { ErrorNote, Field, FileButton, PageHeader } from "../ui/components.tsx";
 import { useAction } from "../ui/hooks.ts";
 import { readTextFile } from "../text-file.ts";
 
@@ -48,24 +48,19 @@ export function PriceImport() {
               {t.import.sample}
             </a>
           </p>
-          <Field label={t.import.file}>
-            {(ids) => (
-              <input
-                {...ids}
-                type="file"
-                accept=".csv,.tsv,.txt,text/csv"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  // Cleared so that choosing the same file again, once corrected, reads it again.
-                  event.target.value = "";
-                  if (file === undefined) return;
-                  run(async () => {
-                    change(await readTextFile(file));
-                  });
-                }}
-              />
-            )}
-          </Field>
+          <FileButton
+            label={t.import.file}
+            accept=".csv,.tsv,.txt,text/csv"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              // Cleared so that choosing the same file again, once corrected, reads it again.
+              event.target.value = "";
+              if (file === undefined) return;
+              run(async () => {
+                change(await readTextFile(file));
+              });
+            }}
+          />
           <Field label={t.import.paste}>
             {(ids) => (
               <textarea

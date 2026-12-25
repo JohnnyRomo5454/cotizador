@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { enter, expectAccessible, expectNoOverflow, goTo, watch } from "./support.ts";
+import { enter, expectAccessible, expectNoOverflow, goTo, watch, openLines } from "./support.ts";
 
 const PHONE = { width: 390, height: 844 };
 const bar = (page: Page) => page.getByRole("complementary", { name: "About this demo" });
@@ -48,6 +48,8 @@ test.describe("on a phone", () => {
     const [, example = ""] = /For example: (.+?\.)/.exec((await tour(page).textContent()) ?? "") ?? [];
     await page.getByRole("textbox", { name: /What does the job need/ }).fill(example);
     await page.getByRole("button", { name: "Prepare a draft" }).click();
+    await expect(page.getByTestId("total")).not.toHaveText("$0.00");
+    await openLines(page);
     await expect(page.getByRole("group", { name: "Line 1", exact: true }).getByLabel("Quantity")).toHaveValue("432");
     await next();
     await step(4, "Review before anything goes out");
@@ -77,7 +79,7 @@ test.describe("on a phone", () => {
   test("the tour speaks Spanish, can be left, and is for the owner", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Español" }).click();
-    await page.getByRole("button", { name: "Ver la demo en 5 pasos" }).click();
+    await page.getByRole("button", { name: "Ver en 5 pasos" }).click();
     const guide = page.getByRole("region", { name: "Recorrido guiado" });
     await expect(guide).toContainText("Paso 1 de 5");
     await expectAccessible(page, "tour in Spanish");

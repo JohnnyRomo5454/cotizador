@@ -2,7 +2,7 @@ import { centsToText, formatMoney, parsePriceText, priceItemInputSchema, unitSch
 import { useState, type SyntheticEvent } from "react";
 import type { PriceItemView } from "../api.ts";
 import { useApp } from "../context.ts";
-import { Dialog, Empty, ErrorNote, Loaded, PageHeader, SelectField, TextField } from "../ui/components.tsx";
+import { Dialog, EditableRow, Empty, ErrorNote, Loaded, PageHeader, SelectField, TextField } from "../ui/components.tsx";
 import { useAction, useDebounced, usePages } from "../ui/hooks.ts";
 
 const PAGE = 50;
@@ -17,7 +17,6 @@ export function Prices() {
   const list = usePages(`${words}|${String(archived)}`, PAGE, (page) =>
     api.priceItems({ search: words, archived, ...page }),
   );
-  const action = useAction();
 
   return (
     <>
@@ -56,7 +55,6 @@ export function Prices() {
           {t.prices.showArchived}
         </label>
       </div>
-      <ErrorNote code={action.error} />
       <Loaded resource={list}>
         {({ items, total }) =>
           items.length === 0 ? (
@@ -74,48 +72,31 @@ export function Prices() {
                     {items
                       .filter((item) => item.category === category)
                       .map((item) => (
-                        <li key={item.id} className="row">
-                          <span className="row-main">
-                            <strong>{item.name}</strong>
-                            {item.description !== "" && <span className="hint">{item.description}</span>}
-                          </span>
-                          <span className="row-end">
-                            <span className="money">
-                              {formatMoney(item.unitPriceCents, locale)} / {t.units[item.unit]}
+                        <li key={item.id}>
+                          <EditableRow
+                            onEdit={
+                              owner
+                                ? () => {
+                                    setEditing(item);
+                                  }
+                                : null
+                            }
+                          >
+                            <span className="row-main">
+                              <strong>{item.name}</strong>
+                              {item.description !== "" && <span className="hint">{item.description}</span>}
                             </span>
-                            {item.unitCostCents !== undefined && item.unitCostCents !== null && (
-                              <span className="hint">
-                                {t.prices.cost}: {formatMoney(item.unitCostCents, locale)}
+                            <span className="row-end">
+                              <span className="money">
+                                {formatMoney(item.unitPriceCents, locale)} / {t.units[item.unit]}
                               </span>
-                            )}
-                          </span>
-                          {owner && (
-                            <span className="actions">
-                              <button
-                                type="button"
-                                aria-label={`${t.common.edit} ${item.name}`}
-                                onClick={() => {
-                                  setEditing(item);
-                                }}
-                              >
-                                {t.common.edit}
-                              </button>
-                              <button
-                                type="button"
-                                className="quiet"
-                                disabled={action.busy}
-                                aria-label={`${item.archived ? t.common.restore : t.common.archive} ${item.name}`}
-                                onClick={() => {
-                                  action.run(async () => {
-                                    await api.archivePriceItem(item.id, item.revision, !item.archived);
-                                    list.reload();
-                                  });
-                                }}
-                              >
-                                {item.archived ? t.common.restore : t.common.archive}
-                              </button>
+                              {item.unitCostCents !== undefined && item.unitCostCents !== null && (
+                                <span className="hint">
+                                  {t.prices.cost}: {formatMoney(item.unitCostCents, locale)}
+                                </span>
+                              )}
                             </span>
-                          )}
+                          </EditableRow>
                         </li>
                       ))}
                   </ul>
@@ -221,6 +202,21 @@ function PriceDialog({ item, onClose, onSaved }: { item: PriceItemView | null; o
         </div>
         <ErrorNote code={error} />
         <div className="actions end">
+          {item !== null && (
+            <button
+              type="button"
+              className="quiet aside"
+              disabled={busy}
+              onClick={() => {
+                run(async () => {
+                  await api.archivePriceItem(item.id, item.revision, !item.archived);
+                  onSaved();
+                });
+              }}
+            >
+              {item.archived ? t.common.restore : t.common.archive}
+            </button>
+          )}
           <button type="button" onClick={onClose}>
             {t.common.cancel}
           </button>

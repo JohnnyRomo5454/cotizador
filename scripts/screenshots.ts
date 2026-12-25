@@ -9,7 +9,7 @@ import { chromium, type Page } from "@playwright/test";
 const BASE = "http://localhost:4173/";
 const OUT = "docs/images";
 const PHONE = { width: 390, height: 844 };
-const DESKTOP = { width: 1280, height: 800 };
+const DESKTOP = { width: 1440, height: 900 };
 
 const IN_SPANISH = "Entrar como dueño";
 
@@ -83,8 +83,8 @@ await capture("assistant-phone", PHONE, "light", async (page) => {
 });
 await capture("draft-phone", PHONE, "light", async (page) => {
   await draftWithAssistant(page);
-  await page.getByRole("group", { name: "Line 4" }).evaluate((line) => {
-    line.scrollIntoView();
+  await page.getByRole("heading", { name: "Items" }).evaluate((heading) => {
+    heading.scrollIntoView();
   });
 });
 
@@ -105,9 +105,13 @@ const drawName = async (page: Page, choice: string, padName: string) => {
   await page.mouse.up();
 };
 
+/** On a phone each line is a summary, and what can be changed is inside. */
+const openLastLine = (page: Page) => page.locator(".line-summary").last().click();
+
 /** What the customer opens, once the contractor has sent it. */
 await capture("customer-phone", PHONE, "light", async (page) => {
   await openQuote(page);
+  await openLastLine(page);
   await page.getByLabel("Optional: the customer decides").last().check();
   await page.getByTestId("save-status").getByText("All changes saved").waitFor();
   await page.getByRole("button", { name: "Send to the customer" }).click();
@@ -144,6 +148,7 @@ await capture("draft-phone-es", PHONE, "light", async (page) => {
 }, IN_SPANISH);
 await capture("customer-phone-es", PHONE, "light", async (page) => {
   await draftInSpanish(page, "Sala y pasillo", /^Se agregaron \d+ líneas/);
+  await openLastLine(page);
   await page.getByLabel("Opcional: el cliente decide").last().check();
   await page.getByTestId("save-status").getByText("Todo guardado").waitFor();
   await page.getByRole("button", { name: "Enviar al cliente" }).click();

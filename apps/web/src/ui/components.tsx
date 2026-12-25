@@ -86,6 +86,39 @@ export function TextField({ label, value, onValue, hint, error, className, hideL
   );
 }
 
+/** A row of a list that opens what it shows. For who cannot change it, only the row. */
+export function EditableRow({ onEdit, children }: { onEdit: (() => void) | null; children: ReactNode }) {
+  const { t } = useTexts();
+  if (onEdit === null) return <div className="row">{children}</div>;
+  return (
+    <button type="button" className="row" onClick={onEdit}>
+      <span className="visually-hidden">{t.common.edit} </span>
+      {children}
+    </button>
+  );
+}
+
+/** A button that opens the file chooser. The control of the browser is hidden: its words are in the browser's language. */
+export function FileButton({ label, hint, ...input }: Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "className"> & {
+  readonly label: string;
+  readonly hint?: string;
+}) {
+  const id = useId();
+  return (
+    <div className="file">
+      <label className="button">
+        {label}
+        <input {...input} type="file" className="visually-hidden" aria-describedby={hint === undefined ? undefined : id} />
+      </label>
+      {hint !== undefined && (
+        <p className="hint" id={id}>
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
 type SelectFieldProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, "onChange" | "className"> & {
   readonly label: string;
   readonly value: string;
