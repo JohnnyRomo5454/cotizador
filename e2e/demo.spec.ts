@@ -155,7 +155,7 @@ test("brings data stored by an older version up to date and keeps it", async ({ 
   await expect(page.getByText("Kept From Before")).toBeVisible();
   // What came after that version works on the same data.
   await goTo(page, "Quotes");
-  await expect(page.getByText("No quotes yet")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Three steps to your first quote" })).toBeVisible();
   expect(problems).toEqual([]);
 });
 
