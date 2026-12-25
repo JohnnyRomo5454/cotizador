@@ -92,6 +92,28 @@ test("a real install: sign in, quote, send, accept, with nothing of the demo", a
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByLabel("Currency")).toBeDisabled();
   await expect(page.getByLabel("Currency")).toHaveValue("CAD");
+
+  await page.getByRole("button", { name: "Change password" }).click();
+  const dialog = page.getByRole("dialog");
+  const change = async (current: string) => {
+    await dialog.getByLabel("Current password").fill(current);
+    await dialog.getByLabel("New password", { exact: true }).fill("another long password");
+    await dialog.getByLabel("Repeat the new password").fill("another long password");
+    await dialog.getByRole("button", { name: "Change password" }).click();
+  };
+  await change("not the password");
+  await expect(dialog.getByRole("alert")).toHaveText("The current password is not right.");
+  await expectAccessible(page, "change password");
+  expect(problems.splice(0).filter((each) => !each.includes("403"))).toEqual([]);
+  await change("correct horse battery");
+  await expect(dialog.getByRole("status")).toHaveText("Done. Your other sessions were closed.");
+  // This one goes on, also after a reload.
+  await page.reload();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByLabel("Email").fill("owner@example.test");
+  await page.getByLabel("Password").fill("another long password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Quotes" })).toBeVisible();
   expect(customerProblems).toEqual([]);
   expect(problems).toEqual([]);
   expect(databaseDownloaded).toBe(false);

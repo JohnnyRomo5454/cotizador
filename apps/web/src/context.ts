@@ -17,6 +17,8 @@ export interface AppState {
   readonly setCurrency: (currency: Currency) => void;
   readonly setTheme: (theme: Theme) => void;
   readonly signOut: () => void;
+  /** `null` where people come in without a password, as in the demo. */
+  readonly changePassword: ((current: string, next: string) => Promise<void>) | null;
   /** Sample data that anyone may enter. */
   readonly demo: boolean;
   /** The demo runs inside this browser, so links only work here. */

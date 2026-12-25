@@ -138,6 +138,25 @@ describe("signing in to a real install", () => {
     for (let count = 0; count < 22; count += 1) expect((await signIn("owner@example.test")).status).toBe(201);
   });
 
+  it("changes a password only for who knows the old one, and closes their other sessions", async () => {
+    const [here, elsewhere] = [await signIn("other@example.test"), await signIn("other@example.test")];
+    const change = (current: string, next: string) => call("PUT", "/session/password", { current, next }, here.token);
+    expect(await change("not the password", "a much better one")).toMatchObject({ status: 403, error: { code: "wrong_password" } });
+    expect(await change(PASSWORD, "short")).toMatchObject({ status: 400, error: { code: "invalid_input" } });
+    expect((await call("GET", "/session", undefined, elsewhere.token)).status).toBe(200);
+
+    const changed = await change(PASSWORD, "a much better one");
+    expect(changed).toMatchObject({ status: 201, user: { role: "owner" } });
+    for (const old of [here, elsewhere]) expect((await call("GET", "/session", undefined, old.token)).status).toBe(401);
+    expect((await call("GET", "/session", undefined, changed.token)).status).toBe(200);
+    expect((await signIn("other@example.test")).status).toBe(401);
+    expect((await signIn("other@example.test", "a much better one")).status).toBe(201);
+    expect((await call("PUT", "/session/password", { current: PASSWORD, next: "a much better one" })).status).toBe(401);
+    // The same password as somebody else's: only theirs changed.
+    expect((await signIn("owner@example.test")).status).toBe(201);
+    await call("PUT", "/session/password", { current: "a much better one", next: PASSWORD }, changed.token);
+  });
+
   it("keeps out someone whose account was turned off", async () => {
     const session = await signIn("crew@example.test");
     await database.withTenant(FIRST, (tx) => deactivateUser(tx, EMPLOYEE));

@@ -120,6 +120,18 @@ export async function findSignIn(tx: TenantTransaction, email: string): Promise<
   return parseRows(signInSchema, rows)[0] ?? null;
 }
 
+/** How one user signs in, or `null` when they have no password, as in the demo. */
+export async function getSignIn(
+  tx: TenantTransaction,
+  userId: string,
+): Promise<{ readonly email: string; readonly passwordHash: string } | null> {
+  const rows = await tx.query(
+    `SELECT email, password_hash AS "passwordHash" FROM "user" WHERE id = $1 AND email IS NOT NULL`,
+    [userId],
+  );
+  return parseRows(z.object({ email: z.string(), passwordHash: z.string() }), rows)[0] ?? null;
+}
+
 /** Sets or replaces how a user signs in, and signs them out everywhere. */
 export async function setSignIn(
   tx: TenantTransaction,

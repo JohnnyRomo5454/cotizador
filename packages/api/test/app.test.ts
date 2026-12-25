@@ -295,13 +295,15 @@ const PUBLIC_ROUTES = [
   "POST /public/quote/total", "POST /public/quote/accept", "POST /public/quote/decline", "POST /public/quote/questions",
 ];
 const SIGN_OUT = "DELETE /session";
+/** Tested in sign-in.test.ts: the people of the demo have no password. */
+const CHANGE_PASSWORD = "PUT /session/password";
 
 describe("every route", () => {
   it("is listed here, so a new one cannot skip these checks", () => {
     const actual = app.routes
       .filter((route) => route.method !== "ALL")
       .map((route) => `${route.method} ${route.path.replace(/^\/api/, "")}`);
-    const listed = [...ROUTES.map((each) => each.route), ...PUBLIC_ROUTES, SIGN_OUT];
+    const listed = [...ROUTES.map((each) => each.route), ...PUBLIC_ROUTES, SIGN_OUT, CHANGE_PASSWORD];
     expect([...new Set(actual)].sort()).toEqual(listed.sort());
   });
 

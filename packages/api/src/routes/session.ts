@@ -1,4 +1,15 @@
-import { createSession, deleteSession, findSignIn, getCompany, getUser, listUsers, type TenantTransaction, type User } from "@ai-quotes/db";
+import {
+  createSession,
+  deleteSession,
+  findSignIn,
+  getCompany,
+  getSignIn,
+  getUser,
+  listUsers,
+  setSignIn,
+  type TenantTransaction,
+  type User,
+} from "@ai-quotes/db";
 import { lineTextSchema, roleSchema, type TenantId } from "@ai-quotes/domain";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -14,17 +25,24 @@ import {
   type AppEnv,
 } from "../context.ts";
 import { ApiError } from "../errors.ts";
-import { MAX_PASSWORD_LENGTH, NOBODY, verifyPassword } from "../password.ts";
+import { hashPassword, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, NOBODY, verifyPassword } from "../password.ts";
 import { createToken, hashToken } from "../tokens.ts";
 
 const SESSION_HOURS = 12;
 /** Attempts on one address of email, from anywhere, in fifteen minutes. */
 const MAX_PER_EMAIL = 100;
+const tooManyAttempts = () =>
+  new ApiError(429, "too_many_attempts", "Too many attempts. Please wait a few minutes and try again.");
 
 const demoBody = z.strictObject({ role: roleSchema });
 const passwordBody = z.strictObject({
   email: lineTextSchema(254).toLowerCase(),
   password: z.string().min(1).max(MAX_PASSWORD_LENGTH),
+});
+
+const changeBody = z.strictObject({
+  current: z.string().min(1).max(MAX_PASSWORD_LENGTH),
+  next: z.string().min(MIN_PASSWORD_LENGTH).max(MAX_PASSWORD_LENGTH),
 });
 
 /** Who is in, and what every screen needs to know of their company. */
@@ -69,9 +87,7 @@ export function sessionRoutes(deps: AppDependencies) {
     if (deps.passwordSignIn === undefined) throw new ApiError(404, "not_found", "We could not find that.");
     const { email, password } = await readBody(c, passwordBody, PUBLIC_BODY_LIMIT);
     const address = clientAddress(c);
-    if (byAddress.isBlocked(address) || byEmail.isBlocked(email)) {
-      throw new ApiError(429, "too_many_attempts", "Too many attempts. Please wait a few minutes and try again.");
-    }
+    if (byAddress.isBlocked(address) || byEmail.isBlocked(email)) throw tooManyAttempts();
     // Counted before the slow check, so many requests at once cannot all get through.
     byAddress.recordFailure(address);
     byEmail.recordFailure(email);
@@ -89,6 +105,24 @@ export function sessionRoutes(deps: AppDependencies) {
     if (!checked) await verifyPassword(password, NOBODY);
     // The same words for a wrong address and a wrong password.
     throw new ApiError(401, "wrong_sign_in", "That email or password is not right.");
+  });
+
+  /** Closes every session of that person, whoever has them, and opens a new one here. */
+  routes.put("/password", signedIn(deps), async (c) => {
+    const { current, next } = await readBody(c, changeBody, PUBLIC_BODY_LIMIT);
+    const { tenantId, user } = c.get("session");
+    const signIn = await inCompany(deps, c, (tx) => getSignIn(tx, user.id));
+    if (signIn === null) throw new ApiError(404, "not_found", "We could not find that.");
+    // Guessing it from an open session counts like guessing it at the door.
+    if (byEmail.isBlocked(signIn.email)) throw tooManyAttempts();
+    byEmail.recordFailure(signIn.email);
+    if (!(await verifyPassword(current, signIn.passwordHash))) {
+      throw new ApiError(403, "wrong_password", "The current password is not right.");
+    }
+    byEmail.forgive(signIn.email);
+    const passwordHash = await hashPassword(next, deps.randomBytes);
+    await inCompany(deps, c, (tx) => setSignIn(tx, user.id, { email: signIn.email, passwordHash }));
+    return open(c, tenantId, () => Promise.resolve(user.id));
   });
 
   routes.get("/", signedIn(deps), async (c) => {

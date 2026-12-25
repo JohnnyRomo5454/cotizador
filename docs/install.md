@@ -64,7 +64,7 @@ It quotes in US dollars. Add `--currency CAD`, `MXN`, `EUR` or [another](../pack
 | Command | What it does |
 |---|---|
 | `add-user --role employee --owner "Name" --email …` | Adds a person. `--role owner` or `employee` |
-| `set-password --email …` | Changes a password and closes that person's sessions |
+| `set-password --email …` | Gives a new password to somebody who forgot theirs, and closes their sessions. Whoever knows theirs changes it in Settings |
 | `turn-off --email …` | That person can no longer sign in. `add-user` with the same email lets them back in |
 
 Run `unset SETUP_PASSWORD` when you finish.

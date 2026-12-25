@@ -172,6 +172,12 @@ export function App() {
     });
   };
   const { user, company } = identity;
+  /** Every session is closed, this one too, and the answer brings a new one. */
+  const changePassword = async (current: string, next: string) => {
+    const signedIn = await api.changePassword(current, next);
+    session.current = { token: signedIn.token, role: signedIn.user.role };
+    writeStored(SESSION_KEY, session.current);
+  };
   const setCurrency = (currency: Currency) => {
     setIdentity({ user, company: { ...company, currency } });
   };
@@ -189,6 +195,7 @@ export function App() {
         setCurrency,
         setTheme,
         signOut,
+        changePassword: backend.password ? changePassword : null,
         demo: backend.demo,
         local,
       }}

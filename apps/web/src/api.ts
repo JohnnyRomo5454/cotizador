@@ -169,6 +169,7 @@ export function createApi(send: Send, token: () => string | null, onSignedOut: (
   return {
     signIn: (role: Role) => json<SignedIn>("POST", "/session/demo", { role }),
     signInWithPassword: (email: string, password: string) => json<SignedIn>("POST", "/session", { email, password }),
+    changePassword: (current: string, next: string) => json<SignedIn>("PUT", "/session/password", { current, next }),
     session: () => get<Identity>("/session"),
     signOut: () => none("DELETE", "/session"),
 

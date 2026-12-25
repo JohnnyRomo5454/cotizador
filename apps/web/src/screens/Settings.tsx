@@ -6,7 +6,7 @@ import { AdjustmentFields, TaxFields } from "../editor/Adjustments.tsx";
 import { adjustmentForm, readCompanyNumbers, type CompanyForm as CompanyFields } from "../editor/form.ts";
 import { shrinkPicture } from "../images.ts";
 import { themeSchema } from "../preferences.ts";
-import { ErrorNote, FileButton, Loaded, PageHeader, SelectField, TextField } from "../ui/components.tsx";
+import { Dialog, ErrorNote, FileButton, Loaded, PageHeader, SelectField, TextField } from "../ui/components.tsx";
 import { useAction, useResource } from "../ui/hooks.ts";
 import { useLogo } from "./Quote.tsx";
 
@@ -17,7 +17,8 @@ const LANGUAGES = [
 ] as const;
 
 export function Settings() {
-  const { api, t, user, locale, theme, setLocale, setTheme, signOut } = useApp();
+  const { api, t, user, locale, theme, setLocale, setTheme, signOut, changePassword } = useApp();
+  const [isChanging, setChanging] = useState(false);
   // Saving or changing the logo loads the company again, so the logo section is current.
   const company = useResource("company", () => api.company());
   return (
@@ -65,11 +66,101 @@ export function Settings() {
       <section className="card">
         <h2>{t.settings.account}</h2>
         <p>{t.settings.signedInAs(user.name, t.settings.roles[user.role])}</p>
-        <button type="button" onClick={signOut}>
-          {t.settings.signOut}
-        </button>
+        <div className="actions">
+          {changePassword !== null && (
+            <button
+              type="button"
+              onClick={() => {
+                setChanging(true);
+              }}
+            >
+              {t.settings.changePassword}
+            </button>
+          )}
+          <button type="button" onClick={signOut}>
+            {t.settings.signOut}
+          </button>
+        </div>
       </section>
+      {isChanging && changePassword !== null && (
+        <ChangePassword
+          change={changePassword}
+          onClose={() => {
+            setChanging(false);
+          }}
+        />
+      )}
     </>
+  );
+}
+
+const MIN_PASSWORD_LENGTH = 12;
+
+function ChangePassword({ change, onClose }: {
+  change: (current: string, next: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const { t } = useApp();
+  const [form, setForm] = useState({ current: "", next: "", again: "" });
+  const [tried, setTried] = useState(false);
+  const [done, setDone] = useState(false);
+  const { busy, error, run } = useAction();
+  const isShort = form.next.length < MIN_PASSWORD_LENGTH;
+  const isDifferent = form.next !== form.again;
+  const set = (field: keyof typeof form) => (value: string) => {
+    setForm((current) => ({ ...current, [field]: value }));
+  };
+  const submit = (event: SyntheticEvent) => {
+    event.preventDefault();
+    setTried(true);
+    if (form.current === "" || isShort || isDifferent) return;
+    run(async () => {
+      await change(form.current, form.next);
+      setDone(true);
+    });
+  };
+  return (
+    <Dialog title={t.settings.changePassword} onClose={onClose}>
+      {done ? (
+        <p className="notice ok" role="status">
+          {t.settings.passwordChanged}
+        </p>
+      ) : (
+        <form onSubmit={submit} noValidate>
+          <TextField
+            label={t.settings.currentPassword}
+            type="password"
+            autoComplete="current-password"
+            value={form.current}
+            error={tried && form.current === "" ? t.errorsInField.required : undefined}
+            onValue={set("current")}
+          />
+          <TextField
+            label={t.settings.newPassword}
+            type="password"
+            autoComplete="new-password"
+            value={form.next}
+            hint={tried && isShort ? undefined : t.settings.passwordLength(MIN_PASSWORD_LENGTH)}
+            error={tried && isShort ? t.settings.passwordLength(MIN_PASSWORD_LENGTH) : undefined}
+            onValue={set("next")}
+          />
+          <TextField
+            label={t.settings.repeatPassword}
+            type="password"
+            autoComplete="new-password"
+            value={form.again}
+            error={tried && !isShort && isDifferent ? t.settings.passwordsDiffer : undefined}
+            onValue={set("again")}
+          />
+          <ErrorNote code={error} />
+          <div className="actions end">
+            <button type="submit" className="primary" disabled={busy}>
+              {t.settings.changePassword}
+            </button>
+          </div>
+        </form>
+      )}
+    </Dialog>
   );
 }
 
