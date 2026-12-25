@@ -24,7 +24,8 @@ const WORD = Object.keys({ ...UNITS, ...MULTIPLIERS }).sort((a, b) => b.length -
 /** One or more number words in a row, such as "two hundred and fifty" or "treinta y cinco". */
 export const NUMBER_WORDS = `(?:${WORD})(?:(?:[ -]+| and | y )(?:${WORD}))*`;
 
-const PATTERN = new RegExp(`(?<![\\p{L}\\p{N}])${NUMBER_WORDS}(?![\\p{L}\\p{N}])`, "gu");
+/** With what goes before, instead of a lookbehind: Safari did not have them until 2023. */
+const PATTERN = new RegExp(`(^|[^\\p{L}\\p{N}])(${NUMBER_WORDS})(?![\\p{L}\\p{N}])`, "gu");
 
 function valueOf(phrase: string): number {
   let total = 0;
@@ -42,5 +43,5 @@ function valueOf(phrase: string): number {
 
 /** Writes number words as digits. Expects lowercase text without accents. */
 export function digitsForWords(text: string): string {
-  return text.replace(PATTERN, (phrase) => String(valueOf(phrase)));
+  return text.replace(PATTERN, (_, before: string, phrase: string) => `${before}${String(valueOf(phrase))}`);
 }

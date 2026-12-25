@@ -61,7 +61,7 @@ Every point here is covered by automated tests; [the evidence](docs/evidence.md)
 
 It is the whole app, with its database, inside the browser. The link of a quote only works in the browser that made it, and no email leaves it.
 
-**The demo does not use a real AI model.** Its assistant follows fixed rules with a short vocabulary, so anyone can try the path for free. It gets 99 of 101 written cases right and guesses no quantity, but its rules were tuned with those cases: that protects against regressions and says little about a real model.
+**The demo does not use a real AI model.** Its assistant follows fixed rules with a short vocabulary, so anyone can try the path for free. It gets 104 of 106 written cases right and guesses no quantity, but its rules were tuned with those cases: that protects against regressions and says little about a real model.
 
 - **A guided tour in five steps.** From the price list to a quote you accept as the customer.
 - **Starts over when you want.** “Reset demo” brings the sample data back, in every open tab.

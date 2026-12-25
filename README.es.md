@@ -61,7 +61,7 @@ Cada punto está cubierto por pruebas automáticas; [las evidencias](docs/eviden
 
 Es la app completa, con su base de datos, dentro del navegador. El enlace de una cotización solo funciona en el navegador que la hizo, y no sale ningún correo.
 
-**La demo no usa un modelo de IA real.** Su asistente sigue reglas fijas con un vocabulario corto, para que cualquiera pueda probar el camino gratis. Acierta 99 de 101 casos escritos y no adivina ninguna cantidad, pero sus reglas se ajustaron con esos mismos casos: eso protege contra retrocesos y dice poco de un modelo real.
+**La demo no usa un modelo de IA real.** Su asistente sigue reglas fijas con un vocabulario corto, para que cualquiera pueda probar el camino gratis. Acierta 104 de 106 casos escritos y no adivina ninguna cantidad, pero sus reglas se ajustaron con esos mismos casos: eso protege contra retrocesos y dice poco de un modelo real.
 
 - **Un recorrido guiado de cinco pasos.** De la lista de precios a una cotización que aceptas como si fueras el cliente.
 - **Vuelve a empezar cuando quieras.** «Reiniciar demo» recupera los datos de ejemplo en todas las pestañas abiertas.

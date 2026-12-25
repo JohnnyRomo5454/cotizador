@@ -1,6 +1,6 @@
 import type { Locale } from "@ai-quotes/domain";
 import {
-  ACTION_WORDS, ASKS_FOR_QUOTE, FILLER, FLOORING, MADE_OF_THEM, NEGATION, NOT_WORK, OBJECT_WORDS, ONLY_IN_SPANISH, ordersInside, REMARK, ROOM, THING_WORDS, withOneWord,
+  ACTION_WORDS, ASKS_FOR_QUOTE, FILLER, FLOORING, MADE_OF_THEM, NEGATION, NOT_WORK, OBJECT_WORDS, ONLY_IN_SPANISH, ordersInside, REMARK, THING_WORDS, withOneWord,
 } from "./demo-words.ts";
 import { hasSeveralSizes, LENGTH_UNIT, plainText, statedNumbers, statedSides } from "./measures-in-text.ts";
 
@@ -31,12 +31,12 @@ export function ideasOf(plain: string, locale: Locale): Ideas {
   for (const word of withOneWord(plain).match(/\p{L}{2,}/gu) ?? []) {
     const action = locale === "en" && ONLY_IN_SPANISH.has(word) ? undefined : ACTION_WORDS.get(word);
     const thing = THING_WORDS.get(word);
-    if (/^(?:new|nuev[oa]s?)$/u.test(word)) isNew = true;
+    if (/^(?:new|nuev[oa]s?|wants?|quier[eo]n?)$/u.test(word)) isNew = true;
     else if (action !== undefined) actions.add(action);
     if (thing !== undefined) things.add(thing);
     if (action === undefined && thing === undefined && word.length > 3 && !FILLER.has(word)) unknown.push(word);
   }
-  // "New" asks to install when nothing else is asked: not in "paint the new door".
+  // "New" and "wants" ask to install when nothing else is asked: not in "paint the new door".
   if (isNew && actions.size === 0) actions.add("install");
   // Stripping the old paint is not painting.
   if (actions.has("remove") && actions.delete("paint") && things.size === 0) actions.add("other");
@@ -113,7 +113,7 @@ export interface Clause {
   readonly which: string | null;
   /** Whether it only says how something is. */
   readonly isRemark: boolean;
-  /** Whether it only gives one more size: "paint two rooms, 10x12 and 11x14". */
+  /** Whether it only gives a size: "paint two rooms, 10x12 and 11x14", "and in the hall 4x12". */
   readonly isSize: boolean;
   /** Whether it says how much of each thing there is, or how many in each place: "900 sq ft of ceiling", "2 in the hall". */
   readonly isShare: boolean;
@@ -123,10 +123,12 @@ export interface Clause {
 const HOW_MUCH = String.raw`\s*(?:(?:about|around|unos|como)\s+)?\d[\d.,]*\s*(?:` +
   String.raw`(?:x|by|por)\s*\d|(?:sq|square|linear|lf|ft|feet|foot|pies|hours?|horas?|m2?|metros|meters)\b(?!(?:\s+(?:ft|feet|foot|m|meters?|cuadrados|lineales))?\s+(?:of|de)\s)` +
   String.raw`|(?:loads?|pieces?|units?|of (?:them|these)|(?:in )?total|viajes?|cargas?|piezas?|unidades|en total)\b)`;
-/** Between two pieces of work, but not inside "1,200", "between the kitchen and the hall", "two and a half" or "the ceiling, 150 sq ft". */
+/** Between two pieces of work, but not inside "1,200", "two and a half" or "the ceiling, 150 sq ft". */
 const BETWEEN_WORK = new RegExp(
-  String.raw`,(?!\d{3}\b)(?!${HOW_MUCH})|(?<!\b(?:between|entre)\s+[\p{L}\d.,]+(?:\s+\p{L}+)?)\s+(?:and|y|e|then|luego|plus)\s+(?!(?:a half|medi[ao])\b)|[.;:!?](?!\d)`, "giu",
+  String.raw`,(?!\d{3}\b)(?!${HOW_MUCH})|\s+(?:and|y|e|then|luego|plus)\s+(?!(?:a half|medi[ao])\b)|[.;:!?](?!\d)`, "giu",
 );
+/** "Between the kitchen" and the hall is one place. */
+const HALF_OF_PLACE = /\b(?:between|entre)\s+[\p{L}\d.,]+(?:\s+\p{L}+)?$/iu;
 
 /** "One large in the hall", "10 feet of uppers": nothing else is named. */
 const ONE_OF_THEM = /^(?:(?:the|other|another|more|about|el|la|los|las|otr[oa]s?|unos) )*(?:\d+ )?(?:(?:linear )?(?:ft|feet|pies)(?: lineales)? (?:of |de )?)?(?:more |other |mas )?(\p{L}+)(?: ones?| 1)?(?= (?:in|on|at|for|en|del?|para)\b|$)/u;
@@ -150,7 +152,7 @@ function readClause(job: string, start: number, end: number, locale: Locale): Cl
       OBJECT_WORDS.has(word) || (/^l[oa]s?$/u.test(word) && ACTION_WORDS.has(spoken[index + 1] ?? "")))),
     which: WHICH.has(which) ? which : null,
     isRemark: ideas.actions.size === 0 && REMARK.test(withoutHeight(plain)),
-    isSize: ideas.actions.size === 0 && ideas.things.size === 0 && ideas.unknown.length === 0 && statedSides(plain).length === 1 && !ROOM.test(plain),
+    isSize: ideas.actions.size === 0 && !namesSomething(ideas.things) && ideas.unknown.length === 0 && statedSides(plain).length === 1,
     isShare: SHARE.test(plain),
   };
 }
@@ -158,7 +160,8 @@ function readClause(job: string, start: number, end: number, locale: Locale): Cl
 /** The pieces of work in a sentence, as places in the notes. */
 function* piecesOf(job: string, from: number, to: number): Generator<readonly [start: number, end: number]> {
   let start = from;
-  for (const cut of [...job.slice(from, to).matchAll(BETWEEN_WORK), null]) {
+  const cuts = [...job.slice(from, to).matchAll(BETWEEN_WORK)].filter((cut) => !(/^\s/u.test(cut[0]) && HALF_OF_PLACE.test(job.slice(from, from + cut.index))));
+  for (const cut of [...cuts, null]) {
     const end = cut === null ? to : from + cut.index;
     // Dictation has no commas.
     const spoken = [...job.slice(start, end).matchAll(/\S+/gu)];
@@ -182,8 +185,8 @@ export interface Sentence {
 export function readNotes(job: string, locale: Locale): Sentence[] {
   const sentences: Sentence[] = [];
   let from = 0;
-  for (const mark of [...job.matchAll(/(?<=[.;:!?])\s+|\n+/gu), null]) {
-    const to = mark?.index ?? job.length;
+  for (const mark of [...job.matchAll(/([.;:!?])\s+|\n+/gu), null]) {
+    const to = mark === null ? job.length : mark.index + (mark[1]?.length ?? 0);
     const clauses: Clause[] = [];
     for (const [start, end] of piecesOf(job, from, to)) {
       const piece = job.slice(start, end);
@@ -192,7 +195,7 @@ export function readNotes(job: string, locale: Locale): Sentence[] {
       if (start + lead.length < last) clauses.push(readClause(job, start + lead.length, last, locale));
     }
     sentences.push({ plain: plainText(job.slice(from, to)), clauses: clauses.filter(({ plain }) => !NOT_WORK.test(plain.replace(ASKS_FOR_QUOTE, "")) && !NEGATION.test(plain)) });
-    from = mark === null ? to : to + mark[0].length;
+    from = mark === null ? to : mark.index + mark[0].length;
   }
   return sentences;
 }

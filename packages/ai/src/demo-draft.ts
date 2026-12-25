@@ -146,6 +146,15 @@ export interface Remark {
   readonly linesBefore?: number;
 }
 
+/** How people ask for it, which is not part of the work: "could you please", "quiero que me". */
+const LEAD =
+  /^(?:(?:hi|hello|hey|hola|ok|so|well|bueno|pues|please|por favor|also|tambi[eé]n)[ ,]+)*(?:(?:(?:can|could|would) you(?: please)?|(?:i|we|he|she|they)(?:'d| would)? (?:need|want|like)s?(?: you)?(?: to)?|(?:me |nos |se )?(?:pueden?|podr[ií]an?)|(?:quier(?:o|e|en)|queremos|necesit(?:o|a|an|amos))(?: que)?(?: (?:me|nos|les?|se))?|hay que|me urge|ten(?:go|emos) que) )?/iu;
+/** The words of the notes as a line of a quote. */
+function asLine(words: string): string {
+  const line = words.replace(LEAD, "");
+  return line.charAt(0).toUpperCase() + line.slice(1);
+}
+
 interface Drafted {
   readonly line: RawLine;
   readonly task: Task;
@@ -180,6 +189,11 @@ export class Draft {
     return (this.find(said)[0]?.score ?? 0) >= (said.actions.size > 0 ? ENOUGH : ENOUGH_ALONE);
   }
 
+  /** Whether several items fit equally well. */
+  isTied(said: Ideas): boolean {
+    return this.find(said).length > 1;
+  }
+
   /** The items that fit best: more than one when they fit equally well. Nobody buys a bathtub by the square foot. */
   private find(said: Ideas, isArea = false) {
     const ranked = this.entries.map((each) => ({ ...each, score: score(each.ideas, said) - (isArea && each.entry.unit === "each" ? 1 : 0) }));
@@ -189,13 +203,13 @@ export class Draft {
 
   private add(task: Task, entry: CatalogEntry | null, measured: Measured, questions: readonly string[], options?: readonly CatalogEntry[]): void {
     const evidence = this.job.slice(task.start, task.end);
-    const line = { item: entry?.ref ?? null, description: entry?.name ?? task.name ?? evidence, ...measured, evidence, reason: this.t.asked(evidence.slice(0, 200)) };
+    const line = { item: entry?.ref ?? null, description: entry?.name ?? asLine(task.name ?? evidence), ...measured, evidence, reason: this.t.asked(evidence.slice(0, 200)) };
     this.lines.push({ line, task, questions, ...(options === undefined ? {} : { options }) });
     for (const thing of task.said.things) this.asked.add(thing);
   }
 
   unlisted(task: Task): void {
-    this.add(task, null, { ...ONE, unit: "lump_sum" }, [this.t.unlisted(task.name ?? this.job.slice(task.start, task.end))]);
+    this.add(task, null, { ...ONE, unit: "lump_sum" }, [this.t.unlisted(asLine(task.name ?? this.job.slice(task.start, task.end)))]);
   }
 
   /** @returns whether the price list has it. */

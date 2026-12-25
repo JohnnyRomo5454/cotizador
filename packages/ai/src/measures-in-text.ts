@@ -28,11 +28,11 @@ export function plainText(text: string): string {
 }
 
 const NUMBER = String.raw`\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?`;
-/** Whole and fraction, fraction, or plain number; not in the middle of a word such as `r2d2`, except in `12x15`. */
-const QUANTITY = new RegExp(
-  String.raw`(?:(?<![\p{L}\d.,])|(?<=\dx))(?:(?:(\d+)[ -]+)?(\d+)/(\d+)|(${NUMBER}))`,
-  "gu",
-);
+/**
+ * What goes before, then whole and fraction, fraction, or plain number; not in the
+ * middle of a word such as `r2d2`, except in `12x15`.
+ */
+const QUANTITY = new RegExp(String.raw`(^|[^\p{L}\d.,]|x)(?:(?:(\d+)[ -]+)?(\d+)/(\d+)|(${NUMBER}))`, "gu");
 
 const TAGS: readonly (readonly [NumberTag, RegExp])[] = [
   ["other", /^(?:st|nd|rd|th)\b|^ ?(?:%|percent|por ciento|o'?clock|am\b|pm\b)|^[- ]?(?:days?|weeks?|months?|years?|dias?|semanas?|mes(?:es)?|anos?|minutes?|minutos?|coats?|manos?|capas?|stor(?:y|ies)|gallons?|galones|lbs?|pounds?|libras?|watts?|volts?|amps?)\b/u],
@@ -51,7 +51,7 @@ const RANGE_IN_WORDS = /\b(?:between|entre) $/u;
 const NAMED_WITH_NUMBER = /(?:\b(?:unit|apt|apartment|suite|room|bathroom|bedroom|floor|level|building|phase|lot|number|unidad|apto|depto|cuarto|bano|recamara|piso|nivel|edificio|fase|lote|numero|january|february|march|april|may|june|july|august|september|october|november|december)|#) ?$/u;
 const AND_A_HALF = /^ ?(?:\p{L}+ )?(?:and a half|y medi[ao])\b/u;
 /** `12' 6"` or `12 ft 6 in` is one length. */
-const FEET_AND_INCHES = /(?<![\d.,])(\d+) ?(?:'|ft|feet|foot|pies?) ?(?:y )?(\d{1,2}) ?(?:"|in\b|inch(?:es)?\b|pulgadas?\b)/gu;
+const FEET_AND_INCHES = /(?:^|[^\d.,])(\d+) ?(?:'|ft|feet|foot|pies?) ?(?:y )?(\d{1,2}) ?(?:"|in\b|inch(?:es)?\b|pulgadas?\b)/gu;
 
 function tagAfter(rest: string): NumberTag {
   // "Two and a half hours".
@@ -65,11 +65,14 @@ export function statedNumbers(plain: string): StatedNumber[] {
   let previousEnd = 0;
   let isBetween = false;
   for (const match of plain.matchAll(QUANTITY)) {
-    const [whole, units, top, bottom, number] = match;
-    const joint = plain.slice(previousEnd, match.index).replace(/^[- ]?(?:sq\.? ?)?(?:ft|feet|pies|m2?|hours?|horas?|hrs?)\b/u, "");
+    const [whole, lead = "", units, top, bottom, number] = match;
+    if (lead === "x" && !/\d$/u.test(plain.slice(0, match.index))) continue;
+    const start = match.index + lead.length;
+    const end = match.index + whole.length;
+    const joint = plain.slice(previousEnd, start).replace(/^[- ]?(?:sq\.? ?)?(?:ft|feet|pies|m2?|hours?|horas?|hrs?)\b/u, "");
     const closesRange = previousEnd > 0 && (RANGE.test(joint) || (isBetween && /^ (?:and|y) $/u.test(joint)));
-    previousEnd = match.index + whole.length;
-    isBetween = RANGE_IN_WORDS.test(plain.slice(0, match.index));
+    previousEnd = end;
+    isBetween = RANGE_IN_WORDS.test(plain.slice(0, start));
     const first = found.at(-1);
     if (closesRange && first !== undefined) found[found.length - 1] = { ...first, tag: "range", side: false };
     const thousandths =
@@ -77,10 +80,10 @@ export function statedNumbers(plain: string): StatedNumber[] {
         ? Math.round((Number(units ?? 0) + Number(top) / Number(bottom)) * 1_000)
         : parseQuantityText(number);
     if (thousandths === null || !Number.isSafeInteger(thousandths)) continue;
-    const rest = plain.slice(match.index + whole.length);
+    const rest = plain.slice(end);
     const read = closesRange ? "range" : tagAfter(rest);
-    const isSide = read === "none" && (BETWEEN_SIDES.test(rest) || /\d ?(?:x|by|por) ?$/u.test(plain.slice(0, match.index)));
-    const tag = read === "none" && !isSide && NAMED_WITH_NUMBER.test(plain.slice(0, match.index)) ? "other" : read;
+    const isSide = read === "none" && (BETWEEN_SIDES.test(rest) || /\d ?(?:x|by|por) ?$/u.test(plain.slice(0, start)));
+    const tag = read === "none" && !isSide && NAMED_WITH_NUMBER.test(plain.slice(0, start)) ? "other" : read;
     const half = AND_A_HALF.test(rest) ? 500 : 0;
     found.push({ thousandths: thousandths + half, tag, side: read === "none" && BETWEEN_SIDES.test(rest) });
   }

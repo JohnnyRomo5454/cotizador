@@ -88,13 +88,14 @@ class Listener {
     const isCorrection = this.last !== null && (this.isCorrected || CORRECTION.test(plain));
     if (this.isRepeated(clause, isCorrection) || this.isSharedWithNext(clause, next)) return;
 
+    const { before } = this;
     const meant = this.meaningOf(main, clauses.slice(index + 1));
     if (namesSomething(ideas.things)) this.before = main;
     if (meant === null) {
       this.unknown(clause);
       return;
     }
-    const task = this.inPlaceOf(meant, clause);
+    const task = this.toldApart(this.inPlaceOf(meant, clause), before);
     // "Two rooms, 10x12 and 11x14": each size is one of them.
     const known = this.hasSizes && EVERY_ROOM.test(plain) ? null : this.room ?? this.sizeOf(plain);
     const size = known !== null && next?.isSize === true ? { ...known, count: null } : known;
@@ -133,6 +134,12 @@ class Listener {
     const isAnother = isUnnamed && which === null && hasNumber && ideas.actions.size === 0 && (isCorrection || (isShare && ideas.unknown.length === 0));
     const task = isAnother ? this.last : isSize ? this.lastHere : null;
     if (task === null) return false;
+    if (isSize && !isAnother && ROOM.test(plain) && !/^(?:in|en) /u.test(plain)) {
+      // "Carpet in the bedroom, 10x12, the hall 4x12": it may be for the same, or for nothing yet.
+      if (task.said.actions.has("paint")) return false;
+      this.remarks.push({ start, end, things: NOTHING });
+      return true;
+    }
     const isDone = this.draft.quote({ ...task, start, end, plain, isShare }, isSize ? this.sizeOf(plain) : this.room);
     if (isDone && isCorrection) this.draft.correct();
     return true;
@@ -182,6 +189,13 @@ class Listener {
     const borrowed = { ...ideas, actions: later?.ideas.actions ?? NOTHING };
     if (later !== undefined && (!later.startsWithAction || later.ideas.things.size === 0) && this.draft.has(borrowed)) return { ...task, said: borrowed };
     return this.draft.has(ideas) ? { ...task, isGuess: true } : null;
+  }
+
+  /** "The floor is 5 by 8, she wants tile": of all the tile, the one for the floor. */
+  private toldApart(task: Task, before: Clause | null): Task {
+    if (before === null || !this.draft.isTied(task.said)) return task;
+    const said = { ...task.said, things: new Set([...nounsOf(before.ideas.things), ...task.said.things]) };
+    return this.draft.has(said) && !this.draft.isTied(said) ? { ...task, said } : task;
   }
 
   /** "Replace the tub with a shower": one comes out, and the task is the other. */

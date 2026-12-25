@@ -65,7 +65,7 @@ const THINGS: Readonly<Record<string, string>> = {
   dishwasher: "dishwasher dishwashers lavavajillas lavaplatos",
   faucet: "faucet faucets grifo grifos llave llaves griferia",
   light: "light lights lighting lamp lamps luz luces lampara lamparas foco focos",
-  recessed: "recessed can empotrada empotradas empotrado empotrados",
+  recessed: "recessed empotrada empotradas empotrado empotrados",
   outlet: "outlet outlets receptacle receptacles enchufe enchufes tomacorriente tomacorrientes contacto contactos",
   deck: "deck decks decking terraza terrazas",
   fence: "fence fences fencing cerca cercas valla vallas barda bardas",
@@ -138,25 +138,38 @@ const CLEAR_ORDERS = new Set([
 /** These are also names, "a frame" or "the paint", unless the next word says what they are done to. */
 const ORDERS_WITH_OBJECT = new Set(words("paint patch change repair fix clean move frame level seal sand strip take pull"));
 const isOrder = (word: string, next: string) => CLEAR_ORDERS.has(word) || objectWords.has(word) || (ORDERS_WITH_OBJECT.has(word) && /^(?:the|all|a|an|my|old|new|out|up)$/u.test(next));
+/** They stand for a thing after a verb: "put in a new one", "poner otra". */
+const STAND_INS = new Set(words("one ones 1 it them nuevo nueva nuevos nuevas otro otra otros otras"));
 /** They go with the order that follows them. */
 const LEADS = new Set(words("hay que tiene tienen need needs have has want wants we i also then please tambien luego despues ahora quiero quiere necesito necesita favor"));
+/** After these an order is part of what was being said: "a vanity to replace the old one", "una pared para hacer un closet". */
+const TIES = new Set(words("to for of and or not be para de a por sin al y e o no"));
+/** "The floor is 5 by 8 she wants tile" is two pieces. */
+const WANTS = /^(?:wants?|quier[eo]n?)$/u;
+const WHO_WANTS = new Set(words("i we he she they customer client owner el ella ellos cliente clienta"));
 
 /** Where a new order starts, in words that come one after the other without any mark. Each word comes plain. */
 export function ordersInside(plainWords: readonly string[]): number[] {
   const starts: number[] = [];
+  const at = (index: number) => plainWords[index] ?? "";
+  const back = (index: number, over: ReadonlySet<string>) => {
+    let start = index;
+    while (over.has(at(start - 1))) start -= 1;
+    return start;
+  };
   let hasThing = false;
   plainWords.forEach((word, index) => {
-    if (hasThing && isOrder(word, plainWords[index + 1] ?? "")) {
-      let start = index;
-      if (plainWords[start - 1] === "to" && LEADS.has(plainWords[start - 2] ?? "")) start -= 1;
-      while (LEADS.has(plainWords[start - 1] ?? "")) start -= 1;
-      // "A vanity to replace the old one", "una pared para hacer un closet": one thing.
-      if (start > 0 && !/^(?:to|for|of|and|or|not|be|para|de|a|por|sin|al|y|e|o|no)$/u.test(plainWords[start - 1] ?? "")) {
+    const isWish = WANTS.test(word) && at(index + 1) !== "to" && !isOrder(at(index + 1), "the");
+    if (hasThing && (isWish || isOrder(word, at(index + 1)))) {
+      const isLed = at(index - 1) === "to" && LEADS.has(at(index - 2));
+      const start = isWish ? back(index, WHO_WANTS) : back(isLed ? index - 1 : index, LEADS);
+      if (start > 0 && !TIES.has(at(start - 1))) {
         starts.push(start);
         hasThing = false;
       }
     }
-    if (THING_WORDS.has(word)) hasThing = true;
+    const isStandIn = STAND_INS.has(word) && (actionWords.has(at(index - 1)) || objectWords.has(at(index - 1)));
+    if (THING_WORDS.has(word) || isStandIn) hasThing = true;
   });
   return starts;
 }
@@ -175,13 +188,14 @@ const COMPOUNDS: readonly (readonly [RegExp, string])[] = [
   // "Take the old carpet out", "it has to go", "levantar el piso".
   [/\b(?:haul|cart|take|carry)(?:s|ing)? (?:everything|it all|all of it) (?:away|out)\b/gu, "remove debris"],
   [/\b(?:tak(?:e|es|ing)|took|pull(?:s|ing)?|haul(?:s|ing)?|knock(?:s|ing)?|throw(?:s|ing)?|cut(?:ting)?|break(?:ing)?|carry(?:ing)?|cart(?:ing)?)(?= (?:\p{L}+ ){0,4}?(?:out|off|down|up|away)\b)/gu, "remove"],
-  [/\b(?:wants?|gets?|needs?)(?= (?:\p{L}+ ){1,4}?out\b)/gu, "remove"],
+  [/\b(?:wants?|gets?|needs?)(?= (?:\p{L}+ ){1,4}?(?:out|off)\b)/gu, "remove"],
   [/\b(?:instead of|rather than|en (?:lugar|vez) de) .*$/gu, ""],
   [/\bpor (?:a?fuera)\b/gu, "exterior"],
   [/\bget(?:s|ting)? rid of\b|\b(?:has|have|needs?) to go\b|\b(?:se )?lleven?se\b|\bse lleven?\b/gu, "remove"],
   [/\blevant(?:a[rn]?|en?)\b(?= (?:\p{L}+ ){0,3}?(?:pisos?|alfombras?|azulejos?|losetas?|baldosas?|ceramica)\b)/gu, "remove"],
   [/\b(?:clean(?:ing|ed)?[ -]?up|(?:final|daily|site) clean(?:ing)?|clean(?:ing)? the (?:job ?|work ?)?site)\b|\blimpi(?:ar|a|en?) (?:la obra|al final|todos los dias)\b/gu, "cleanup"],
   [/\b(?:pot|down|can) ?light(s?)\b/gu, "recessed light$1"],
+  [/\b(\d+) cans\b/gu, "$1 recessed lights"],
   [/\bbath(?:room)? sink(s?)\b/gu, "tocador$1"],
   [/\bpapel(?:es)? (?:tapiz|pintado|mural)\b/gu, "tapiz"],
   [/\bmuebles? (?:de|para) (?:la )?cocina\b/gu, "gabinetes"],
@@ -207,10 +221,10 @@ export function isPlural(word: string): boolean {
 /** Where the work is or how it is said. They never decide which item is meant. */
 export const FILLER = new Set(
   (
-    "the and for with from that this those these them they all both each some about around old then also want wants need needs just only " +
+    "the and for with from that this those these them they all both each other another some about around old then also want wants need needs just only " +
     "please thanks thank gracias saludos monday tuesday wednesday thursday friday saturday sunday mornings afternoons days weeks house home kitchen bathroom bath room living dining guest primary hall hallway garage office basement upstairs downstairs yard " +
     "back along feet foot square linear hours hour coats coat finish luxury daily one two mrs today would like " +
-    "los las del una uno con para por que hay todo todas todos toda sala cocina bano cuarto recamara habitacion garaje comedor pasillo oficina sotano " +
+    "los las del una uno otro otra otros otras con para por que hay todo todas todos toda sala cocina bano cuarto recamara habitacion garaje comedor pasillo oficina sotano " +
     "casa patio pies pie cuadrados metros horas hora manos tambien algo favor quiere quiero quieren necesito necesita visitas alrededor viejo vieja mide"
   ).split(" "),
 );
@@ -223,7 +237,7 @@ export const REDO = /\b(?:remodel|renovat|redo|re-?do|makeover|overhaul|remodela
 
 /** How something is, or that it is there. It asks for nothing by itself: "the faucet is leaking", "hay alfombra". */
 export const REMARK =
-  /\b(?:is|are|was|were|has|have|had|there's|looks?|seems?|keeps?|leaks?|leaking|squeaks?|drips?|dripping|needs? (?:some |a (?:lot|bit) of )?(?:work|attention|help|love)|broken|broke|damaged|rotten|rotted|cracked|loose|worn|clogged|existing|old|es|son|esta|estan|estaba|tiene|tienen|hay|parece|gotea|cruje|danad[oa]s?|se dan(?:o|aron)|se rompio|se cayo|rot[oa]s?|podrid[oa]s?|rajad[oa]s?|floj[oa]s?|gastad[oa]s?|viej[oa]s?|necesitan? (?:trabajo|atencion|arreglo))\b/u;
+  /\b(?:is|are|was|were|has|have|had|there's|looks?|seems?|keeps?|leaks?|leaking|squeaks?|drips?|dripping|needs? (?:some |a (?:lot|bit) of )?(?:work|attention|help|love)|broken|broke|damaged|rotten|rotted|cracked|loose|worn|clogged|existing|old|es|son|esta|estan|estaba|measures?|miden?|tiene|tienen|hay|parece|gotea|cruje|danad[oa]s?|se dan(?:o|aron)|se rompio|se cayo|rot[oa]s?|podrid[oa]s?|rajad[oa]s?|floj[oa]s?|gastad[oa]s?|viej[oa]s?|necesitan? (?:trabajo|atencion|arreglo))\b/u;
 
 /** It has to be fixed, whatever it is: also when the demo does not know the word. */
 export const DAMAGED = /\b(?:leak(?:s|ing)?|drip(?:s|ping)?|broken?|damaged|rotten|rotted|cracked|clogged|gotea|goteando|danad[oa]s?|se dan(?:o|aron)|se rompio|se cayo|rot[oa]s?|podrid[oa]s?|rajad[oa]s?|tapad[oa]s?)\b/u;
