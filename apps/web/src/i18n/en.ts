@@ -48,7 +48,7 @@ export const en = {
   demo: {
     label: "About this demo",
     author: "Demo by Johnny Romo",
-    others: { title: "Try another demo", crm: "CRM automation", agents: "AI agents", ask: "Ask your business", crew: "Crew app" },
+    others: { title: "Try another demo", operations: "AI operations center", crm: "CRM automation", agents: "AI agents", ask: "Ask your business", crew: "Crew app" },
     bar: "Invented data.",
     forgets: "This browser does not let the page save anything: what you do here is lost when you close or reload it.",
     reset: "Reset demo",

@@ -15,6 +15,7 @@ export function Author({ t }: { t: Dictionary }) {
 
 export function OtherDemos({ t, locale }: { t: Dictionary; locale: Locale }) {
   const links = [
+    ["operations", t.demo.others.operations],
     ["AI-automation", t.demo.others.crm],
     ["agents", t.demo.others.agents],
     ["ask", t.demo.others.ask],

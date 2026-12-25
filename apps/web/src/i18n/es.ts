@@ -48,7 +48,7 @@ export const es: Dictionary = {
   demo: {
     label: "Sobre esta demo",
     author: "Demo de Johnny Romo",
-    others: { title: "Prueba otra demo", crm: "Automatización del CRM", agents: "Agentes de IA", ask: "Pregúntale a tu negocio", crew: "App para tu equipo" },
+    others: { title: "Prueba otra demo", operations: "Centro de operaciones con IA", crm: "Automatización del CRM", agents: "Agentes de IA", ask: "Pregúntale a tu negocio", crew: "App para tu equipo" },
     bar: "Datos inventados.",
     forgets: "Este navegador no deja guardar nada: lo que hagas aquí se pierde al cerrar o recargar la página.",
     reset: "Reiniciar demo",
