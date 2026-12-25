@@ -21,13 +21,17 @@ import { createLink, sentVersion } from "./sent-quote.ts";
 /** Emails sent in one go. The rest wait for the next round. */
 const MAX_PER_ROUND = 50;
 
+/** Quotes closed in one transaction: while it lasts, a customer who opens one of them waits. */
+const EXPIRED_AT_ONCE = 100;
+
 /**
  * Does what time brings: closes the quotes that expired and sends the emails
  * that are due. It can run at any moment, more than once and in several places
  * at the same time.
  */
 export async function runDueWork(deps: AppDependencies, tenantId: TenantId): Promise<void> {
-  await deps.database.withTenant(tenantId, (tx) => expireQuotes(tx, deps.now()));
+  const closeExpired = () => deps.database.withTenant(tenantId, (tx) => expireQuotes(tx, deps.now(), EXPIRED_AT_ONCE));
+  while ((await closeExpired()) === EXPIRED_AT_ONCE);
   await deliverMail(deps, tenantId);
 }
 

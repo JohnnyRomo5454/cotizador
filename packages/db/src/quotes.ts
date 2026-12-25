@@ -630,8 +630,8 @@ export async function declineQuote(
   return applyChange(tx, id, { type: "decline", version: input.version, note: input.reason }, actor);
 }
 
-/** Closes the quotes whose last valid day has passed. Returns how many. */
-export async function expireQuotes(tx: TenantTransaction, now: Date): Promise<number> {
+/** Closes up to `limit` quotes whose last valid day has passed, the oldest first. Returns how many. */
+export async function expireQuotes(tx: TenantTransaction, now: Date, limit: number): Promise<number> {
   const { timeZone } = await getCompany(tx);
   const past = parseRows(
     z.object({ id: z.uuid(), version: integerColumn }),
@@ -639,8 +639,8 @@ export async function expireQuotes(tx: TenantTransaction, now: Date): Promise<nu
       `SELECT q.id, q.current_version AS version FROM quote q
        JOIN quote_version v ON v.tenant_id = q.tenant_id AND v.quote_id = q.id AND v.version = q.current_version
        WHERE q.status IN ('sent', 'viewed') AND v.valid_until < $1::date
-       ORDER BY q.number FOR UPDATE OF q`,
-      [calendarDateIn(timeZone, now)],
+       ORDER BY q.number LIMIT $2 FOR UPDATE OF q`,
+      [calendarDateIn(timeZone, now), limit],
     ),
   );
   for (const { id, version } of past) {

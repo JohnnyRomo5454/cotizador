@@ -112,6 +112,7 @@ The first `npm run check` downloads a test browser if the machine does not have 
 | `npm start` · `npm run setup` | The app on a Node server, and creating its company and people |
 | `npm test` · `npm run test:browser` | Unit and integration tests, and the browser ones |
 | `npm run test:postgres` | Tests against a real PostgreSQL, given in `TEST_DATABASE_URL` |
+| `npm run load` | How long it takes with thousands of quotes, on that same PostgreSQL ([results](docs/client-guide.md#5-how-it-grows)) |
 | `npm run eval` | How the demo assistant does on each written case |
 
 Built with TypeScript, React, Hono, PostgreSQL (and [PGlite](https://pglite.dev) in the browser), Zod, Vitest and Playwright. More in [Architecture](docs/architecture.md), [Decisions](docs/decisions.md) and [Security](SECURITY.md).

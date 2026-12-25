@@ -223,11 +223,23 @@ export function answersSuite(engine: string, openDatabase: () => Promise<Databas
         await sentQuote(company, { validityDays: 1 }), await sentQuote(company), await sentQuote(company, { validityDays: 1 }),
       ];
       await accept(company, accepted.id);
-      const run = (now: Date) => company.run((tx) => expireQuotes(tx, now));
+      const run = (now: Date, limit = 10) => company.run((tx) => expireQuotes(tx, now, limit));
       expect(await run(later(DAY))).toBe(0);
       expect(await Promise.all([run(later(2 * DAY)), run(later(2 * DAY))])).toEqual([1, 0]);
       const statuses = await Promise.all([old, open, accepted].map((each) => company.run((tx) => getQuote(tx, each.id))));
       expect(statuses.map((each) => each.status)).toEqual(["expired", "sent", "accepted"]);
+    });
+
+    it("closes many in short transactions, the oldest first", async () => {
+      const company = await setUpCompany(db);
+      const quotes: string[] = [];
+      for (let count = 0; count < 5; count += 1) quotes.push((await sentQuote(company, { validityDays: 1 })).id);
+      const run = () => company.run((tx) => expireQuotes(tx, later(2 * DAY), 2));
+      const statuses = () => Promise.all(quotes.map(async (id) => (await company.run((tx) => getQuote(tx, id))).status));
+      expect(await run()).toBe(2);
+      expect(await statuses()).toEqual(["expired", "expired", "sent", "sent", "sent"]);
+      expect([await run(), await run(), await run()]).toEqual([2, 1, 0]);
+      expect(await statuses()).toEqual(Array.from({ length: 5 }, () => "expired"));
     });
 
     it("keeps a question once, answers it once, and limits how many there are", async () => {

@@ -49,4 +49,15 @@ El revisor de tipos y las pruebas dicen qué falta después de cada cambio: `npm
 
 ## 5. Cómo crece
 
-Una instalación atiende a varias empresas, separadas por la base de datos. Cada una entra a la suya. Un servidor alcanza para muchos contratistas: una cotización son unas pocas filas. Lo que más tarda, la IA y los correos, espera fuera de la base de datos.
+Una instalación atiende a varias empresas, separadas por la base de datos. Cada una entra a la suya. Lo que más tarda, la IA y los correos, espera fuera de la base de datos.
+
+| | Con 1,000 cotizaciones | Con 10,000 cotizaciones |
+|---|---|---|
+| Primera página de la lista | 4 ms | 21 ms |
+| Buscar | 8 ms | 25 ms |
+| Totales de cada estado | 2 ms | 24 ms |
+| Abrir una cotización | 1 ms | 3 ms |
+
+Es una empresa de ese tamaño, junto a otras 20 con 500 cotizaciones cada una. Con 100 personas abriendo su lista en el mismo momento, 95 la tuvieron en 0.3 s. Las cotizaciones que vencen el mismo día se cierran de 100 en 100, cerca de medio segundo cada vez, así que un cliente que está aceptando una nunca espera a las demás.
+
+Medido con [`npm run load`](../tests/postgres/load.ts) en 2 núcleos de un Intel Xeon a 2.10 GHz y 8 GB, con PostgreSQL en la misma máquina. Mide la base de datos, sin la red y sin la IA.

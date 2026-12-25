@@ -25,7 +25,8 @@
     "demo": "npm run build && npm run preview -w @ai-quotes/web -- --open",
     "start": "npm run start -w @ai-quotes/server",
     "setup": "npm run setup -w @ai-quotes/server --",
-    "test:postgres": "npm run build && vitest run -c vitest.postgres.config.ts"
+    "test:postgres": "npm run build && vitest run -c vitest.postgres.config.ts",
+    "load": "node tests/postgres/load.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

@@ -21,8 +21,12 @@ export interface Log {
   error(message: string): void;
 }
 
-/** Database messages can quote customer data, so only the kind of error is logged. */
-export const kindOf = (error: unknown): string => (error instanceof Error ? error.name : typeof error);
+/** The kind of error, with the code that the database or the system gives it. Never its text: it can quote customer data. */
+export const kindOf = (error: unknown): string => {
+  if (!(error instanceof Error)) return typeof error;
+  const code = "code" in error && typeof error.code === "string" && /^[A-Z0-9_]{3,40}$/.test(error.code) ? ` ${error.code}` : "";
+  return error.name + code;
+};
 
 /** Opens the database of an install and brings it up to date. */
 export async function openDatabase(config: Config, log: Log): Promise<Database> {

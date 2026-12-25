@@ -49,4 +49,15 @@ The type checker and the tests say what is missing after each change: `npm run c
 
 ## 5. How it grows
 
-One installation holds several companies, kept apart by the database. Each company signs in to its own. One server is enough for many contractors: a quote is a few rows. What takes longer, the AI and the emails, waits outside the database.
+One installation holds several companies, kept apart by the database. Each company signs in to its own. What takes longer, the AI and the emails, waits outside the database.
+
+| | With 1,000 quotes | With 10,000 quotes |
+|---|---|---|
+| First page of the list | 4 ms | 21 ms |
+| Search | 8 ms | 25 ms |
+| Totals of each status | 2 ms | 24 ms |
+| Open one quote | 1 ms | 3 ms |
+
+One company of that size, next to 20 others with 500 quotes each. With 100 people opening their list at the same moment, 95 of them had it in 0.3 s. Quotes that expire on the same day are closed 100 at a time, about half a second each time, so a customer who is accepting one never waits for the rest.
+
+Measured with [`npm run load`](../tests/postgres/load.ts) on 2 cores of an Intel Xeon at 2.10 GHz and 8 GB, with PostgreSQL on the same machine. It measures the database, without the network and without the AI.
