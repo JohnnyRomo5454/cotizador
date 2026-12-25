@@ -63,7 +63,7 @@ export const en = {
     lines: [
       ["Remove tile floor", "40 sq ft"],
       ["Install ceramic floor tile", "40 sq ft"],
-      ["Install toilet", "1 unit"],
+      ["Install toilet", "1 each"],
     ],
     total: "Total before tax",
     accepted: "Accepted",

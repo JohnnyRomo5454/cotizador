@@ -79,6 +79,38 @@ describe("the demo assistant", () => {
     expect((await run(job, locale, [CEILING])).proposal.lines).toEqual([]);
   });
 
+  const both = (["Remove carpet and pad", "Install carpet", "Remove bathtub", "Install bathtub", "Install toilet"] as const).map((name, index): ListItem => ({
+    id: `00000000-0000-4000-8000-0000000001${String(index).padStart(2, "0")}`, name, unit: name.includes("carpet") ? "sq_ft" : "each", category: "", description: "",
+  }));
+
+  it.each([
+    "Take out the carpet.", "Take the old carpet out.", "Pull up the carpet.", "Get rid of the carpet.", "The carpet has to go.", "Rip up the carpet.", "Haul the carpet away.",
+    "Quitar la alfombra.", "Eliminar la alfombra.", "Botar la alfombra.", "Levantar la alfombra.", "Desinstalar la alfombra.",
+  ])("never installs what has to go: %s", async (job) => {
+    expect((await run(job, "en", both)).proposal.lines.map((line) => line.description)).toEqual(["Remove carpet and pad"]);
+  });
+
+  it.each([
+    ["Remove the bathtub, install a new one.", "en", ["Remove bathtub", "Install bathtub"]],
+    ["Take out the toilet and put in a new one.", "en", ["Take out the toilet", "Install toilet"]],
+    ["Sacar la tina y poner otra.", "es", ["Remove bathtub", "Install bathtub"]],
+  ] as const)("knows what the new one is: %s", async (job, locale, lines) => {
+    expect((await run(job, locale, both)).proposal.lines.map((line) => line.description)).toEqual(lines);
+  });
+
+  it("asks about a Spanish order that it does not know, instead of guessing", async () => {
+    const { proposal } = await run("Encerar la alfombra de 10 por 12.", "es", both);
+    expect(proposal.lines).toMatchObject([{ item: null }]);
+    expect(proposal.questions[0]).toContain("no está en tu lista de precios");
+  });
+
+  it("uses the size of the room when it comes at the end, and only when it is the size of the room", async () => {
+    const at = async (job: string) => (await run(job, "en", [CEILING])).proposal.lines[0]?.quantityThousandths;
+    expect(await at("Paint the ceiling. The room is 12 x 14.")).toBe(168_000);
+    expect(await at("Paint the ceiling. Build a deck 10x12.")).toBe(0);
+    expect(await at("Paint the ceiling. The room is 12x14. The other one is 10x10.")).toBe(0);
+  });
+
   it("copes with an empty list and with odd text", async () => {
     expect((await run("Paint the walls", "en", [])).proposal.lines).toMatchObject([{ item: null }]);
     for (const job of ["...", "🛁🛁🛁", "12 x", "x".repeat(5_000), "a,".repeat(2_500), "1/0 ft"]) {

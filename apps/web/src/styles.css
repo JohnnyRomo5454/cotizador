@@ -1477,6 +1477,11 @@ img.logo {
     font-weight: 700;
   }
 
+  /* Beside a box to tick, which is as tall as a finger. */
+  .document tr:has(.check) td:last-child {
+    align-self: center;
+  }
+
   /* Seen without its heading, and still heard with it. */
   .document td.number::before {
     position: absolute;

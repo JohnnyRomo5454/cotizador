@@ -4,7 +4,10 @@
  * exactly why the demo is a demo: a real model does not need it.
  */
 const ACTIONS: Readonly<Record<string, string>> = {
-  remove: "remove removal removing tear rip demo demolish demolition gone strip quitar quita quiten retirar retira sacar saca arrancar demoler tumbar desmontar",
+  remove:
+    "remove removal removing removed tear tearing rip ripping demo demolish demolition gone strip eliminate discard dispose toss ditch scrap uninstall dismantle " +
+    "quitar quita quiten quitamos retirar retira retiro sacar saca saquen arrancar arranca demoler demuele demolicion tumbar tumba desmontar desmonta desarmar " +
+    "eliminar elimina desinstalar desinstala botar bota tirar llevarse deshacerse desechar",
   install: "install installing installation put add lay hang mount set new instalar instala instalacion poner pon colocar coloca montar agregar agrega anadir nuevo nueva nuevos nuevas reponer",
   replace: "replace replacing change swap cambiar cambia cambio reemplazar reemplaza sustituir",
   paint: "paint painting repaint pintar pinta pintura repintar",
@@ -71,6 +74,19 @@ const THINGS: Readonly<Record<string, string>> = {
   large: "large big grande grandes",
   glass: "glass vidrio cristal",
 };
+
+/** Said with more than one word: "take the old carpet out", "it has to go", "levantar el piso". */
+const TAKEN_AWAY = [
+  /\b(?:tak(?:e|es|ing)|took|pull(?:s|ing)?|haul(?:s|ing)?|knock(?:s|ing)?|throw(?:s|ing)?|cut(?:ting)?|break(?:ing)?|carry(?:ing)?|cart(?:ing)?)(?= (?:\p{L}+ ){0,4}?(?:out|off|down|up|away)\b)/gu,
+  /\bget(?:s|ting)? rid of\b/gu,
+  /\b(?:has|have|needs?) to go\b/gu,
+  /\blevanta[rn]?\b(?= (?:\p{L}+ ){0,3}?(?:pisos?|alfombras?|azulejos?|losetas?|baldosas?|ceramica)\b)/gu,
+];
+/** "Take the toilet out and put in a new one": the new one is what went before. The number words are digits by now. */
+export const ANOTHER = /\b(?:new (?:ones?|1)|another(?: 1)?|(?:un[oa]s?|1) nuev[oa]s?|otr[oa]s?(?: nuev[oa]s?)?)$/u;
+/** A Spanish order that starts with a verb nobody taught it: "Encerar el piso". */
+export const UNKNOWN_ORDER = /^\p{L}{3,}(?:ar|er|ir)(?:l[oae]s?)?$/u;
+export const withTakenAway = (plain: string): string => TAKEN_AWAY.reduce((text, said) => text.replace(said, "remove"), plain);
 
 const index = (groups: Readonly<Record<string, string>>) =>
   new Map(Object.entries(groups).flatMap(([idea, words]) => words.split(" ").map((word) => [word, idea] as const)));

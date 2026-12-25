@@ -1,5 +1,5 @@
 import type { Locale, Unit } from "@ai-quotes/domain";
-import { ACTION_WORDS, FILLER, NEGATION, NOT_WORK, THING_WORDS } from "./demo-words.ts";
+import { ACTION_WORDS, ANOTHER, FILLER, NEGATION, NOT_WORK, THING_WORDS, UNKNOWN_ORDER, withTakenAway } from "./demo-words.ts";
 import { hasSeveralSizes, plainText, statedNumbers, statedSides, type NumberTag } from "./measures-in-text.ts";
 import type { CatalogEntry, DraftModel, DraftRequest, RawLine, RawProposal } from "./model.ts";
 
@@ -16,11 +16,14 @@ const HEIGHT = /(?:(?:techos?|ceilings?|paredes|walls?)(?: (?:de|a|are|is))? )?(
 const WALL_HEIGHT = /(\d+(?:[.,]\d+)?) ?-?(?:ft|feet|foot|pies?|m|metros?|') walls\b|\b(?:paredes|walls)(?: (?:de|a|are|at))+ (\d+(?:[.,]\d+)?) ?(?:ft|feet|foot|pies?|m|metros?|')(?![\p{L}\d]| (?:cuadrados?|de largo|long|wide))/u;
 const SEVERAL_ROOMS = /(\d+) (?:\p{L}+ )?(?:bedrooms|rooms|bathrooms|offices|cuartos|habitaciones|recamaras|banos|oficinas)\b/u;
 
+/** Where tile goes when nobody says that it is for the floor. */
+const TILED = ["floor", "shower", "backsplash", "wall", "countertop", "bathtub"];
+
 function ideasOf(plain: string): Ideas {
   const actions = new Set<string>();
   const things = new Set<string>();
   const unknown: string[] = [];
-  for (const word of plain.match(/\p{L}{2,}/gu) ?? []) {
+  for (const word of withTakenAway(plain).match(/\p{L}{2,}/gu) ?? []) {
     const action = ACTION_WORDS.get(word);
     const thing = THING_WORDS.get(word);
     if (action !== undefined) actions.add(action);
@@ -29,6 +32,8 @@ function ideasOf(plain: string): Ideas {
   }
   // "Tile" and "wall" also say which cabinets or floor; a real wall is not a cabinet.
   if (things.has("cabinet") && things.delete("wall")) things.add("upper");
+  // Tile that is laid, and ceramic without a place, is a floor.
+  if (/\b(?:lay(?:ing)?|ceramica?)\b/u.test(plain) && things.has("tile") && !TILED.some((place) => things.has(place))) things.add("floor");
   return { actions, things, unknown };
 }
 
@@ -123,6 +128,14 @@ function splitWork(job: string): { readonly sentence: string; readonly clauses: 
   }));
 }
 
+/** "Paint the walls. The room is 12x14.": the only size of the text, in a sentence that asks for nothing. */
+function roomOfAll(sentences: readonly string[]): Room | null {
+  const sized = sentences.filter((sentence) => hasSeveralSizes(sentence) || statedSides(sentence).length > 0);
+  const [only = ""] = sized;
+  const { actions, things } = ideasOf(only.replace(HEIGHT, " "));
+  return sized.length === 1 && !hasSeveralSizes(only) && actions.size === 0 && things.size === 0 ? readRoom(only) : null;
+}
+
 const NO_MEASURE = { measure: "not_stated", amount: null, length: null, width: null, height: null, count: null } as const;
 type Measured = Pick<RawLine, "unit" | "measure" | "amount" | "length" | "width" | "height" | "count">;
 
@@ -172,19 +185,29 @@ function propose({ job, locale, catalog }: DraftRequest): RawProposal {
     lines.push({ item: entry?.ref ?? null, description: entry?.name ?? clause, ...measured, evidence: clause, reason: t.asked(words) });
   };
 
-  let room: Room | null = null;
+  const work = splitWork(job);
+  let room = roomOfAll(work.map(({ sentence }) => plainText(sentence)));
   let area: number | null = null;
-  for (const { sentence, clauses } of splitWork(job)) {
+  for (const { sentence, clauses } of work) {
     const all = plainText(sentence);
     // "Bedroom 12x15 and office 10x10, carpet in both": the demo does not add rooms up, it asks.
     room = hasSeveralSizes(all) ? null : (readRoom(all) ?? room);
     let actions: ReadonlySet<string> = new Set();
+    let before: Ideas["things"] = new Set();
     for (const clause of clauses) {
       const plain = plainText(clause);
       if (NOT_WORK.test(plain) || NEGATION.test(plain)) continue;
-      const said = ideasOf(plain.replace(HEIGHT, " "));
+      const heard = ideasOf(plain.replace(HEIGHT, " "));
+      const said = heard.things.size === 0 && ANOTHER.test(plain) ? { ...heard, things: before } : heard;
       // "Paint the walls and the ceiling": the second one is painted too.
       if (said.actions.size > 0) actions = said.actions;
+      if (said.things.size > 0) before = said.things;
+      const [first = ""] = /\p{L}+/u.exec(plain) ?? [];
+      if (said.actions.size === 0 && said.unknown.includes(first) && locale === "es" && UNKNOWN_ORDER.test(first)) {
+        add(clause, null, { ...NO_MEASURE, unit: "lump_sum", measure: "amount", amount: 1 });
+        questions.push(t.unlisted(clause));
+        continue;
+      }
       const meant = { ...said, actions };
       const ranked = entries
         .map(({ entry, ideas }) => ({ entry, ideas, score: score(ideas, meant) }))
